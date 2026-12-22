@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="service_description">Κάνει scroll, like, follow και unfollow στο TikTok μόνο όταν το ζητήσεις εσύ από την εφαρμογή AutoScroll.</string>
+</resources>

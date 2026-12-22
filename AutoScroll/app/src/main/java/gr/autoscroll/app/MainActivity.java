@@ -1,0 +1,202 @@
+package gr.autoscroll.app;
+
+import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
+import android.view.View;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+public class MainActivity extends Activity {
+
+    private static final String[] NUMERIC = {"like_pct", "cap_like", "cap_follow", "cap_unfollow"};
+
+    private final Handler h = new Handler(Looper.getMainLooper());
+    private final Map<String, EditText> fields = new LinkedHashMap<>();
+    private TextView statusView, statsView, resultView;
+
+    private final Runnable refresher = new Runnable() {
+        @Override public void run() {
+            statusView.setText(BotService.status);
+            statsView.setText(Limits.summary(MainActivity.this));
+            String r = BotService.lastResult;
+            resultView.setText(r.isEmpty() ? "(δεν υπάρχει αποτέλεσμα ελέγχου ακόμη)" : r);
+            h.postDelayed(this, 1000);
+        }
+    };
+
+    private int dp(int v) {
+        return (int) (v * getResources().getDisplayMetrics().density);
+    }
+
+    private TextView text(LinearLayout parent, String s, int sp, boolean bold) {
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextSize(sp);
+        if (bold) t.setTypeface(t.getTypeface(), android.graphics.Typeface.BOLD);
+        t.setPadding(0, dp(6), 0, dp(6));
+        parent.addView(t);
+        return t;
+    }
+
+    private Button button(LinearLayout parent, String label, View.OnClickListener l) {
+        Button b = new Button(this);
+        b.setText(label);
+        b.setAllCaps(false);
+        b.setOnClickListener(l);
+        parent.addView(b);
+        return b;
+    }
+
+    private void field(LinearLayout parent, String label, String key, String def, boolean numeric) {
+        text(parent, label, 13, false);
+        EditText e = new EditText(this);
+        e.setSingleLine(false);
+        if (numeric) {
+            e.setText(String.valueOf(Limits.getInt(this, key, Integer.parseInt(def))));
+            e.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        } else {
+            e.setText(Limits.getStr(this, key, def));
+        }
+        parent.addView(e);
+        fields.put(key, e);
+    }
+
+    private void saveFields() {
+        android.content.SharedPreferences.Editor ed = Limits.prefs(this).edit();
+        for (Map.Entry<String, EditText> en : fields.entrySet()) {
+            String key = en.getKey();
+            String val = en.getValue().getText().toString().trim();
+            boolean numeric = false;
+            for (String k : NUMERIC) if (k.equals(key)) numeric = true;
+            if (numeric) {
+                try { ed.putInt(key, Integer.parseInt(val)); } catch (Exception ignored) { }
+            } else {
+                ed.putString(key, val);
+            }
+        }
+        ed.apply();
+    }
+
+    private void startMode(BotService.Mode m) {
+        BotService s = BotService.instance;
+        if (s == null) {
+            Toast.makeText(this, "Πρώτα ενεργοποίησε την υπηρεσία (βήμα 1)", Toast.LENGTH_LONG).show();
+            return;
+        }
+        saveFields();
+        s.start(m);
+        Intent i = getPackageManager().getLaunchIntentForPackage("com.zhiliaoapp.musically");
+        if (i != null) startActivity(i);
+    }
+
+    private void copy(String label, String s) {
+        ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+        cm.setPrimaryClip(ClipData.newPlainText(label, s));
+        Toast.makeText(this, "Αντιγράφηκε", Toast.LENGTH_SHORT).show();
+    }
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        ScrollView sv = new ScrollView(this);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(16), dp(32), dp(16), dp(32));
+        sv.addView(root);
+
+        text(root, "AutoScroll", 24, true);
+        statusView = text(root, "", 15, true);
+        statsView = text(root, "", 13, false);
+
+        text(root, "Βήμα 1 — ενεργοποίηση (μία φορά)", 16, true);
+        text(root, "Αν το Android δεν σε αφήνει να ενεργοποιήσεις την υπηρεσία (γκρι), πάτα πρώτα "
+                + "«Πληροφορίες εφαρμογής» → τρεις τελείες πάνω δεξιά → «Να επιτρέπονται οι περιορισμένες ρυθμίσεις». "
+                + "Μετά πάτα «Ρυθμίσεις προσβασιμότητας» → AutoScroll → ενεργοποίηση.", 13, false);
+        button(root, "Πληροφορίες εφαρμογής", v -> {
+            Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+            i.setData(Uri.parse("package:" + getPackageName()));
+            startActivity(i);
+        });
+        button(root, "Ρυθμίσεις προσβασιμότητας", v ->
+                startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+
+        text(root, "Βήμα 2 — ρυθμίσεις ασφαλείας", 16, true);
+        text(root, "Τα όρια έχουν σταθερό ταβάνι που δεν ξεπερνιέται (like 300, follow 100, unfollow 100 ανά ημέρα, "
+                + "και ανά ώρα like 40, follow 10, unfollow 12).", 12, false);
+        field(root, "Πιθανότητα like σε κάθε βίντεο (%)", "like_pct", "30", true);
+        field(root, "Μέγιστα like ανά ημέρα", "cap_like", String.valueOf(Limits.defaultDay("like")), true);
+        field(root, "Μέγιστα follow ανά ημέρα", "cap_follow", String.valueOf(Limits.defaultDay("follow")), true);
+        field(root, "Μέγιστα unfollow ανά ημέρα", "cap_unfollow", String.valueOf(Limits.defaultDay("unfollow")), true);
+
+        text(root, "Βήμα 3 — λειτουργίες", 16, true);
+        button(root, "Like & scroll (άνοιξε βίντεο στο TikTok)", v -> startMode(BotService.Mode.LIKE_SCROLL));
+        text(root, "Για τις επόμενες 3: άνοιξε στο TikTok Προφίλ → Following (ή τη λίστα που θέλεις) και μετά πάτα το κουμπί.", 12, false);
+        button(root, "Έλεγχος ποιοι δεν σε ακολουθούν πίσω (μόνο διαβάζει)", v -> startMode(BotService.Mode.SCAN));
+        button(root, "Unfollow όσων δεν σε ακολουθούν πίσω", v -> startMode(BotService.Mode.UNFOLLOW));
+        button(root, "Follow από τη λίστα που βλέπεις", v -> startMode(BotService.Mode.FOLLOW));
+        Button stop = button(root, "ΣΤΟΠ", v -> {
+            BotService s = BotService.instance;
+            if (s != null) s.stop("Σταμάτησε");
+        });
+        stop.setTextColor(0xFFD32F2F);
+
+        text(root, "Αποτέλεσμα ελέγχου", 16, true);
+        resultView = text(root, "", 13, false);
+        button(root, "Αντιγραφή αποτελέσματος", v -> copy("followback", BotService.lastResult));
+
+        text(root, "Διάγνωση (αν κάτι δεν πατιέται σωστά)", 16, true);
+        text(root, "Πάτα το κουμπί, πήγαινε στην οθόνη του TikTok που δεν δουλεύει, περίμενε 6 δευτερόλεπτα, "
+                + "γύρνα εδώ, πάτα «Αντιγραφή dump» και στείλε το μου.", 12, false);
+        button(root, "Dump οθόνης σε 6 δευτερόλεπτα", v -> {
+            BotService s = BotService.instance;
+            if (s == null) {
+                Toast.makeText(this, "Πρώτα ενεργοποίησε την υπηρεσία", Toast.LENGTH_LONG).show();
+                return;
+            }
+            s.dumpAfter(6000);
+            Intent i = getPackageManager().getLaunchIntentForPackage("com.zhiliaoapp.musically");
+            if (i != null) startActivity(i);
+        });
+        button(root, "Αντιγραφή dump", v -> copy("dump", BotService.lastDump));
+
+        text(root, "Ονόματα κουμπιών του TikTok (προχωρημένα, χωρισμένα με κόμμα)", 14, true);
+        field(root, "Αμοιβαίο follow (Friends)", "lbl_mutual", BotService.DEF_MUTUAL, false);
+        field(root, "Το ακολουθείς (Following)", "lbl_following", BotService.DEF_FOLLOWING, false);
+        field(root, "Follow", "lbl_follow", BotService.DEF_FOLLOW, false);
+        field(root, "Επιβεβαίωση unfollow", "lbl_confirm", BotService.DEF_CONFIRM, false);
+        button(root, "Αποθήκευση ρυθμίσεων", v -> {
+            saveFields();
+            Toast.makeText(this, "Αποθηκεύτηκαν", Toast.LENGTH_SHORT).show();
+        });
+
+        setContentView(sv);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        h.post(refresher);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        h.removeCallbacks(refresher);
+        saveFields();
+    }
+}
