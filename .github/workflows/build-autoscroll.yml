@@ -5,6 +5,9 @@ on:
     branches: [autoscroll]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -28,3 +31,13 @@ jobs:
         with:
           name: AutoScroll-APK
           path: AutoScroll/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Rename APK
+        run: cp AutoScroll/app/build/outputs/apk/debug/app-debug.apk AutoScroll-${{ github.run_number }}.apk
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: autoscroll-${{ github.run_number }}
+          name: AutoScroll — έκδοση ${{ github.run_number }}
+          body: Κατέβασε το AutoScroll-N.apk από τα Assets και άνοιξέ το στο κινητό.
+          files: AutoScroll-${{ github.run_number }}.apk
