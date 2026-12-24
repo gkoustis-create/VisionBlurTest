@@ -258,7 +258,11 @@ public class BotService extends AccessibilityService {
         for (int up = 0; up < 4 && p != null; up++) {
             List<String> ts = new ArrayList<>();
             texts(p, lbl, ts, 0);
-            if (!ts.isEmpty()) return String.join(" | ", ts);
+            if (!ts.isEmpty()) {
+                StringBuilder sb = new StringBuilder();
+                for (String t : ts) { if (sb.length() > 0) sb.append(" | "); sb.append(t); }
+                return sb.toString();
+            }
             p = p.getParent();
         }
         Rect r = new Rect();
