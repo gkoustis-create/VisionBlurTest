@@ -16,6 +16,19 @@ android {
         versionName run > 0 ? "0.4.${run}" : '0.4-local'
     }
 
+    // full = η κανονική εφαρμογή. lite = ίδια αλλά ΧΩΡΙΣ υπηρεσία Προσβασιμότητας (δοκιμή εγκατάστασης)
+    flavorDimensions 'kind'
+    productFlavors {
+        full {
+            dimension 'kind'
+        }
+        lite {
+            dimension 'kind'
+            applicationIdSuffix '.lite'
+            versionNameSuffix '-lite'
+        }
+    }
+
     // Κλειδί ΔΟΚΙΜΩΝ (ίδιο σε κάθε υπολογιστή/GitHub, όπως στο Found Your Gate)
     signingConfigs {
         test {

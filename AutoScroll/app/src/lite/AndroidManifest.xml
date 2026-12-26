@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <!-- Δοκιμαστική έκδοση: χωρίς υπηρεσία Προσβασιμότητας, μόνο για έλεγχο εγκατάστασης -->
+        <service
+            android:name=".BotService"
+            tools:node="remove" />
+    </application>
+</manifest>

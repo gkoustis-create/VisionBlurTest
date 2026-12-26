@@ -25,19 +25,26 @@ jobs:
 
       - name: Build debug APK
         working-directory: AutoScroll
-        run: gradle :app:assembleDebug --no-daemon
+        run: gradle :app:assembleFullDebug :app:assembleLiteDebug --no-daemon
 
       - uses: actions/upload-artifact@v4
         with:
           name: AutoScroll-APK
-          path: AutoScroll/app/build/outputs/apk/debug/app-debug.apk
+          path: |
+            AutoScroll/app/build/outputs/apk/full/debug/app-full-debug.apk
+            AutoScroll/app/build/outputs/apk/lite/debug/app-lite-debug.apk
 
       - name: Rename APK
-        run: cp AutoScroll/app/build/outputs/apk/debug/app-debug.apk AutoScroll-${{ github.run_number }}.apk
+        run: |
+          cp AutoScroll/app/build/outputs/apk/full/debug/app-full-debug.apk AutoScroll-${{ github.run_number }}.apk
+          cp AutoScroll/app/build/outputs/apk/lite/debug/app-lite-debug.apk AutoScroll-LITE-${{ github.run_number }}.apk
 
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: autoscroll-${{ github.run_number }}
           name: AutoScroll — έκδοση ${{ github.run_number }}
-          body: Κατέβασε το AutoScroll-N.apk από τα Assets και άνοιξέ το στο κινητό.
-          files: AutoScroll-${{ github.run_number }}.apk
+          body: |
+            AutoScroll-N.apk = η κανονική εφαρμογή. AutoScroll-LITE-N.apk = δοκιμαστική χωρίς Προσβασιμότητα (μόνο για έλεγχο εγκατάστασης).
+          files: |
+            AutoScroll-${{ github.run_number }}.apk
+            AutoScroll-LITE-${{ github.run_number }}.apk
