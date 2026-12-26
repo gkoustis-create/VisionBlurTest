@@ -4,14 +4,36 @@ plugins {
 
 android {
     namespace 'gr.autoscroll.app'
-    compileSdk 34
+    compileSdk 35
 
     defaultConfig {
         applicationId 'gr.gkoustis.tiktokgrow'
         minSdk 24
-        targetSdk 34
-        versionCode 3
-        versionName '0.3'
+        targetSdk 35
+        // Στο GitHub ο αριθμός έκδοσης ανεβαίνει μόνος του σε κάθε χτίσιμο
+        def run = (System.getenv('GITHUB_RUN_NUMBER') ?: '0').toInteger()
+        versionCode 100 + run
+        versionName run > 0 ? "0.4.${run}" : '0.4-local'
+    }
+
+    // Κλειδί ΔΟΚΙΜΩΝ (ίδιο σε κάθε υπολογιστή/GitHub, όπως στο Found Your Gate)
+    signingConfigs {
+        test {
+            storeFile file('autoscroll-test.keystore')
+            storePassword 'autoscroll'
+            keyAlias 'asc'
+            keyPassword 'autoscroll'
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.test
+        }
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.test
+        }
     }
 
     compileOptions {
