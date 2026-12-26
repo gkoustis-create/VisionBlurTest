@@ -101,6 +101,7 @@ public class BotService extends AccessibilityService {
         processed.clear();
         idleRounds = 0;
         doneThisRun = 0;
+        useGesture = false;
         showStop();
         switch (m) {
             case LIKE_SCROLL: status = "Like & scroll ξεκίνησε"; post(500, this::likeScrollTick); break;
@@ -294,21 +295,31 @@ public class BotService extends AccessibilityService {
         return false;
     }
 
-    private AccessibilityNodeInfo findScrollable(AccessibilityNodeInfo n, int depth) {
-        if (n == null || depth > 45) return null;
-        if (n.isScrollable() && n.isVisibleToUser()) return n;
-        for (int i = 0; i < n.getChildCount(); i++) {
-            AccessibilityNodeInfo r = findScrollable(n.getChild(i), depth + 1);
-            if (r != null) return r;
+    private AccessibilityNodeInfo bestScrollable;
+    private int bestArea;
+
+    private void scanScrollable(AccessibilityNodeInfo n, int depth) {
+        if (n == null || depth > 45) return;
+        if (n.isScrollable() && n.isVisibleToUser()) {
+            Rect r = new Rect();
+            n.getBoundsInScreen(r);
+            int area = Math.max(0, r.width()) * Math.max(0, r.height());
+            if (area > bestArea) { bestArea = area; bestScrollable = n; }
         }
-        return null;
+        for (int i = 0; i < n.getChildCount(); i++) scanScrollable(n.getChild(i), depth + 1);
     }
 
+    private boolean useGesture = false;
+
     private void scrollListDown(AccessibilityNodeInfo root) {
-        AccessibilityNodeInfo sc = findScrollable(root, 0);
-        if (sc != null && sc.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) return;
+        if (!useGesture) {
+            bestScrollable = null;
+            bestArea = 0;
+            scanScrollable(root, 0);
+            if (bestScrollable != null && bestScrollable.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) return;
+        }
         float w = screenW(), hh = screenH();
-        swipe(w * 0.5f, hh * 0.75f, w * 0.5f, hh * 0.3f, 350, null);
+        swipe(w * 0.5f, hh * 0.78f, w * 0.5f, hh * 0.32f, 450, null);
     }
 
     private void clickConfirmIfAny() {
@@ -378,9 +389,9 @@ public class BotService extends AccessibilityService {
             else seenNotMutual.add(r.id);
         }
         int after = seenMutual.size() + seenNotMutual.size();
-        idleRounds = (after == before) ? idleRounds + 1 : 0;
+        if (after == before) { idleRounds++; useGesture = !useGesture; } else { idleRounds = 0; }
         status = "Έλεγχος: " + after + " λογαριασμοί · δεν σε ακολουθούν πίσω: " + seenNotMutual.size();
-        if (idleRounds >= 3) {
+        if (idleRounds >= 7) {
             StringBuilder sb = new StringBuilder();
             sb.append("Σε ακολουθούν πίσω: ").append(seenMutual.size()).append('\n');
             sb.append("ΔΕΝ σε ακολουθούν πίσω: ").append(seenNotMutual.size()).append("\n\n");
@@ -391,7 +402,7 @@ public class BotService extends AccessibilityService {
             return;
         }
         scrollListDown(root);
-        post(900 + rnd.nextInt(700), this::scanTick);
+        post(1600 + rnd.nextInt(700), this::scanTick);
     }
 
     // ---------------------------------------------------------------- Unfollow / Follow
@@ -444,17 +455,18 @@ public class BotService extends AccessibilityService {
             });
         } else {
             idleRounds++;
+            useGesture = !useGesture;
             if (rows.isEmpty() && processed.isEmpty()) {
                 status = "Δεν βλέπω κατάλληλα κουμπιά. Άνοιξε τη σωστή λίστα.";
                 post(3000, again);
                 return;
             }
-            if (idleRounds >= 4) {
+            if (idleRounds >= 7) {
                 finish("Τέλος λίστας. Έγιναν " + doneThisRun + ".");
                 return;
             }
             scrollListDown(root);
-            post(1500 + rnd.nextInt(1000), again);
+            post(1800 + rnd.nextInt(1000), again);
         }
     }
 
