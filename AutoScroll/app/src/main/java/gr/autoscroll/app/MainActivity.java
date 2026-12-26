@@ -27,17 +27,26 @@ public class MainActivity extends Activity {
 
     private final Handler h = new Handler(Looper.getMainLooper());
     private final Map<String, EditText> fields = new LinkedHashMap<>();
-    private TextView statusView, statsView, resultView;
+    private TextView statusView, statsView, resultView, infoView, crashView;
 
     private final Runnable refresher = new Runnable() {
         @Override public void run() {
             statusView.setText(BotService.status);
             statsView.setText(Limits.summary(MainActivity.this));
+            infoView.setText("Android API " + android.os.Build.VERSION.SDK_INT
+                    + " · υπηρεσία ενεργή στο Android: " + (serviceEnabled() ? "ναι" : "όχι")
+                    + " · υπηρεσία συνδεδεμένη: " + (BotService.instance != null ? "ναι" : "όχι"));
+            crashView.setText(Limits.getStr(MainActivity.this, "last_crash", "(κανένα)"));
             String r = BotService.lastResult;
             resultView.setText(r.isEmpty() ? "(δεν υπάρχει αποτέλεσμα ελέγχου ακόμη)" : r);
             h.postDelayed(this, 1000);
         }
     };
+
+    private boolean serviceEnabled() {
+        String s = Settings.Secure.getString(getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+        return s != null && s.contains(getPackageName());
+    }
 
     private int dp(int v) {
         return (int) (v * getResources().getDisplayMetrics().density);
@@ -122,6 +131,7 @@ public class MainActivity extends Activity {
         text(root, "AutoScroll", 24, true);
         statusView = text(root, "", 15, true);
         statsView = text(root, "", 13, false);
+        infoView = text(root, "", 12, false);
 
         text(root, "Βήμα 1 — ενεργοποίηση (μία φορά)", 16, true);
         text(root, "Αν το Android δεν σε αφήνει να ενεργοποιήσεις την υπηρεσία (γκρι), πάτα πρώτα "
@@ -173,6 +183,10 @@ public class MainActivity extends Activity {
             if (i != null) startActivity(i);
         });
         button(root, "Αντιγραφή dump", v -> copy("dump", BotService.lastDump));
+
+        text(root, "Τελευταίο σφάλμα της εφαρμογής", 16, true);
+        crashView = text(root, "", 11, false);
+        button(root, "Αντιγραφή σφάλματος", v -> copy("crash", Limits.getStr(this, "last_crash", "(κανένα)")));
 
         text(root, "Ονόματα κουμπιών του TikTok (προχωρημένα, χωρισμένα με κόμμα)", 14, true);
         field(root, "Αμοιβαίο follow (Friends)", "lbl_mutual", BotService.DEF_MUTUAL, false);

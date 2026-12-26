@@ -59,9 +59,14 @@ public class BotService extends AccessibilityService {
 
     @Override
     protected void onServiceConnected() {
-        super.onServiceConnected();
-        instance = this;
-        status = "Η υπηρεσία είναι ενεργή. Διάλεξε λειτουργία.";
+        try {
+            super.onServiceConnected();
+            instance = this;
+            status = "Η υπηρεσία είναι ενεργή. Διάλεξε λειτουργία.";
+        } catch (Throwable t) {
+            Limits.saveCrash(this, t);
+            throw t;
+        }
     }
 
     @Override

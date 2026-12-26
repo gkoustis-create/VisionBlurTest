@@ -101,6 +101,16 @@ final class Limits {
         return prefs(c).getString(key, def);
     }
 
+    static void saveCrash(Context c, Throwable t) {
+        try {
+            java.io.StringWriter sw = new java.io.StringWriter();
+            t.printStackTrace(new java.io.PrintWriter(sw));
+            String txt = new Date() + "\n" + sw;
+            if (txt.length() > 4000) txt = txt.substring(0, 4000);
+            prefs(c).edit().putString("last_crash", txt).commit();
+        } catch (Throwable ignored) { }
+    }
+
     static String summary(Context c) {
         return "Σήμερα: like " + doneToday(c, "like") + "/" + dayCap(c, "like")
                 + " · follow " + doneToday(c, "follow") + "/" + dayCap(c, "follow")
