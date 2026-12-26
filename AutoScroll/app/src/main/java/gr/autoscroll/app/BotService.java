@@ -300,13 +300,22 @@ public class BotService extends AccessibilityService {
 
     private void scanScrollable(AccessibilityNodeInfo n, int depth) {
         if (n == null || depth > 45) return;
-        if (n.isScrollable() && n.isVisibleToUser()) {
+        if (n.isScrollable() && n.isVisibleToUser() && supportsScrollDown(n)) {
             Rect r = new Rect();
             n.getBoundsInScreen(r);
             int area = Math.max(0, r.width()) * Math.max(0, r.height());
             if (area > bestArea) { bestArea = area; bestScrollable = n; }
         }
         for (int i = 0; i < n.getChildCount(); i++) scanScrollable(n.getChild(i), depth + 1);
+    }
+
+    // Μόνο κάθετες λίστες (όχι οι καρτέλες που αλλάζουν με σάρωση πλάγια)
+    private boolean supportsScrollDown(AccessibilityNodeInfo n) {
+        int down = AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_DOWN.getId();
+        for (AccessibilityNodeInfo.AccessibilityAction a : n.getActionList()) {
+            if (a.getId() == down) return true;
+        }
+        return false;
     }
 
     private boolean useGesture = false;
@@ -316,7 +325,7 @@ public class BotService extends AccessibilityService {
             bestScrollable = null;
             bestArea = 0;
             scanScrollable(root, 0);
-            if (bestScrollable != null && bestScrollable.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) return;
+            if (bestScrollable != null && bestScrollable.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_DOWN.getId())) return;
         }
         float w = screenW(), hh = screenH();
         swipe(w * 0.5f, hh * 0.78f, w * 0.5f, hh * 0.32f, 450, null);
