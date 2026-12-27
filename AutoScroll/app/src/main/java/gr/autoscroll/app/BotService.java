@@ -519,6 +519,95 @@ public class BotService extends AccessibilityService {
         }
     }
 
+    // Υπογραφή της αρχικής: οι ετικέτες της πάνω και κάτω μπάρας (μαθαίνεται πριν την επίσκεψη, δεν μαντεύουμε ονόματα)
+    private Set<String> barLabels() {
+        Set<String> out = new HashSet<>();
+        AccessibilityNodeInfo r = tiktokRoot();
+        if (r != null) barWalk(r, out, 0);
+        return out;
+    }
+
+    private void barWalk(AccessibilityNodeInfo n, Set<String> out, int depth) {
+        if (n == null || depth > 45) return;
+        String l = labelOf(n);
+        if (l != null && l.length() <= 24 && n.isVisibleToUser()) {
+            Rect r = new Rect();
+            n.getBoundsInScreen(r);
+            if (r.centerY() > screenH() * 0.92f || r.centerY() < screenH() * 0.10f) out.add(l);
+        }
+        for (int i = 0; i < n.getChildCount(); i++) barWalk(n.getChild(i), out, depth + 1);
+    }
+
+    private Set<String> homeSig = new HashSet<>();
+
+    private boolean isHomeFeed() {
+        if (tiktokRoot() == null) return false;
+        if (homeSig.size() < 2) return false;
+        Set<String> cur = barLabels();
+        int same = 0;
+        for (String l : homeSig) if (cur.contains(l)) same++;
+        return same >= Math.max(1, homeSig.size() / 2);
+    }
+
+    private final StringBuilder trace = new StringBuilder();
+
+    /** Καταγράφει τι φαίνεται στην οθόνη (ετικέτες + θέση), για να βλέπω τι πήγε στραβά. */
+    private void snap(String tag) {
+        try {
+            StringBuilder sb = new StringBuilder("\n=== ").append(tag).append(" ===\n");
+            AccessibilityNodeInfo r = getRootInActiveWindow();
+            if (r == null) sb.append("(καμία οθόνη)\n");
+            else {
+                sb.append("package=").append(r.getPackageName()).append('\n');
+                snapWalk(r, sb, 0, new int[]{0});
+            }
+            trace.append(sb);
+            if (trace.length() > 60000) trace.delete(0, trace.length() - 60000);
+            lastDump = trace.toString();
+            saveFile("trace.txt", lastDump);
+        } catch (Throwable ignored) { }
+    }
+
+    private void snapWalk(AccessibilityNodeInfo n, StringBuilder sb, int depth, int[] cnt) {
+        if (n == null || depth > 45 || cnt[0] > 90) return;
+        if (n.isVisibleToUser()) {
+            String t = n.getText() == null ? "" : n.getText().toString();
+            String d = n.getContentDescription() == null ? "" : n.getContentDescription().toString();
+            if (t.length() > 40) t = t.substring(0, 40);
+            if (d.length() > 40) d = d.substring(0, 40);
+            if (!t.isEmpty() || !d.isEmpty() || n.isEditable()) {
+                Rect r = new Rect();
+                n.getBoundsInScreen(r);
+                String cls = n.getClassName() == null ? "?" : n.getClassName().toString();
+                cls = cls.substring(cls.lastIndexOf('.') + 1);
+                sb.append(cls).append(n.isClickable() ? " CLICK" : "").append(n.isEditable() ? " EDIT" : "")
+                        .append(t.isEmpty() ? "" : " t=\"" + t + "\"").append(d.isEmpty() ? "" : " d=\"" + d + "\"")
+                        .append(" [").append(r.left).append(',').append(r.top).append(',').append(r.right).append(',').append(r.bottom).append("]\n");
+                cnt[0]++;
+            }
+        }
+        for (int i = 0; i < n.getChildCount(); i++) snapWalk(n.getChild(i), sb, depth + 1, cnt);
+    }
+
+    /** Πατάει «πίσω» μέχρι να δει ότι γύρισε στην αρχική ροή· αν δεν τα καταφέρει, σταματά αντί να κατεβαίνει μέσα στον λογαριασμό. */
+    private void exitToFeed(final int tries, final Runnable done) {
+        post(tries == 0 ? 900 : 1200, () -> {
+            if (tiktokRoot() == null) { done.run(); return; }
+            snap("έξοδος, προσπάθεια " + tries);
+            boolean home = homeSig.size() >= 2 ? isHomeFeed() : tries >= 2; // χωρίς υπογραφή: 2 «πίσω» όπως πριν
+            if (home) {
+                status = "Γύρισα στη ροή · " + Limits.summary(this);
+                done.run();
+            } else if (tries >= 3) {
+                lastResult = "Σταμάτησα στην έξοδο από προφίλ. Υπογραφή αρχικής: " + homeSig + " · τώρα βλέπω: " + barLabels();
+                stop("Σταμάτησα: δεν κατάφερα να γυρίσω στην αρχική ροή μετά την επίσκεψη προφίλ. (Αποτέλεσμα ελέγχου → βλέπε πιο κάτω· πάτα Αντιγραφή dump)");
+            } else {
+                performGlobalAction(GLOBAL_ACTION_BACK);
+                exitToFeed(tries + 1, done);
+            }
+        });
+    }
+
     /** Μπαίνει στο προφίλ του δημιουργού του βίντεο, γρήγορα like σε 4 βίντεο, και γυρνάει πίσω. */
     private void visitProfile(final Runnable done) {
         AccessibilityNodeInfo root = tiktokRoot();
