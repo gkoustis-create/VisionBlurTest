@@ -503,6 +503,21 @@ public class BotService extends AccessibilityService {
         }
     }
 
+    private AccessibilityNodeInfo rightmostClickable(AccessibilityNodeInfo n, Rect ed, int depth, AccessibilityNodeInfo best) {
+        if (n == null || depth > 45) return best;
+        if (n.isClickable() && n.isVisibleToUser() && !n.isEditable()) {
+            Rect r = new Rect();
+            n.getBoundsInScreen(r);
+            if (Math.abs(r.centerY() - ed.centerY()) < 100 && r.centerX() > screenW() * 0.75f) {
+                Rect br = new Rect();
+                if (best != null) best.getBoundsInScreen(br);
+                if (best == null || r.centerX() > br.centerX()) best = n;
+            }
+        }
+        for (int i = 0; i < n.getChildCount(); i++) best = rightmostClickable(n.getChild(i), ed, depth + 1, best);
+        return best;
+    }
+
     private void postComment() {
         final String msg = pickComment();
         if (msg.isEmpty() || !Limits.dayAllowed(this, "comment") || !Limits.hourAllowed(this, "comment")) return;
@@ -521,12 +536,19 @@ public class BotService extends AccessibilityService {
             post(900, () -> {
                 AccessibilityNodeInfo r3 = tiktokRoot();
                 AccessibilityNodeInfo send = r3 == null ? null : findAnyLabel(r3,
-                        new String[]{"post", "send", "post comment", "δημοσίευση", "αποστολή", "υποβολή"}, 0);
+                        new String[]{"post", "send", "post comment", "publish", "δημοσίευση", "αποστολή", "υποβολή", "αποστολή σχολίου"}, 0);
                 boolean ok = send != null && clickNode(send);
-                if (!ok) {
-                    AccessibilityNodeInfo ed2 = r3 == null ? null : findEditable(r3, 0);
-                    if (ed2 != null) ok = ed2.performAction(
-                            AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId());
+                if (!ok && r3 != null) {
+                    // το πιο δεξιό κουμπί στην ίδια γραμμή με το πεδίο σχολίου (το βελάκι αποστολής)
+                    AccessibilityNodeInfo ed2 = findEditable(r3, 0);
+                    Rect er = new Rect();
+                    if (ed2 != null) ed2.getBoundsInScreen(er);
+                    AccessibilityNodeInfo best = ed2 == null ? null : rightmostClickable(r3, er, 0, null);
+                    if (best != null) ok = clickNode(best);
+                    if (!ok && ed2 != null) {
+                        tapAt(screenW() * 0.93f, er.centerY());
+                        ok = true;
+                    }
                 }
                 if (ok) {
                     Limits.inc(this, "comment");
