@@ -147,7 +147,9 @@ public class BotService extends AccessibilityService {
                     WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
                     PixelFormat.TRANSLUCENT);
-            lp.gravity = Gravity.START | Gravity.CENTER_VERTICAL;
+            lp.gravity = Gravity.START | Gravity.TOP;
+            lp.x = 0;
+            lp.y = (int) (screenH() * 0.16f); // πάνω αριστερά, μακριά από τα σημεία που πατάει η εφαρμογή
             wm.addView(stopBtn, lp);
         } catch (Exception e) {
             stopBtn = null;
@@ -680,10 +682,10 @@ public class BotService extends AccessibilityService {
             Rect cnt = r2 == null ? null : firstGridCount(r2);
             if (cnt != null) {
                 snap("προφίλ: πατάω πάνω από τον πρώτο αριθμό προβολών " + cnt.toShortString());
-                tapAt(cnt.centerX(), Math.max(screenH() * 0.5f, cnt.top - 200));
+                tapAt(Math.max(cnt.centerX(), screenW() * 0.3f), Math.max(screenH() * 0.5f, cnt.top - 250));
             } else {
                 snap("προφίλ: ΔΕΝ βρήκα αριθμούς προβολών, πατάω εκτίμηση");
-                tapAt(screenW() * 0.17f, screenH() * 0.58f);
+                tapAt(screenW() * 0.30f, screenH() * 0.58f);
             }
         }));
         for (int i = 1; i <= likes; i++) {
