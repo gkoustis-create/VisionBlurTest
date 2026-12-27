@@ -23,7 +23,7 @@ import java.util.Map;
 
 public class MainActivity extends Activity {
 
-    private static final String[] NUMERIC = {"like_pct", "cap_like", "cap_follow", "cap_unfollow"};
+    private static final String[] NUMERIC = {"like_pct", "cap_like", "cap_follow", "cap_unfollow", "fgap_min", "fgap_max"};
 
     private final Handler h = new Handler(Looper.getMainLooper());
     private final Map<String, EditText> fields = new LinkedHashMap<>();
@@ -156,6 +156,10 @@ public class MainActivity extends Activity {
         field(root, "Μέγιστα like ανά ημέρα", "cap_like", String.valueOf(Limits.defaultDay("like")), true);
         field(root, "Μέγιστα follow ανά ημέρα", "cap_follow", String.valueOf(Limits.defaultDay("follow")), true);
         field(root, "Μέγιστα unfollow ανά ημέρα", "cap_unfollow", String.valueOf(Limits.defaultDay("unfollow")), true);
+        text(root, "Follow μέσα στο Like & scroll: ακολουθεί τον δημιουργό του βίντεο κάθε τυχαίο αριθμό βίντεο ανάμεσα σε δύο τιμές. "
+                + "Βάλε 0 στο «έως» για να μην κάνει καθόλου follow.", 12, false);
+        field(root, "Follow κάθε τόσα βίντεο: από", "fgap_min", "3", true);
+        field(root, "Follow κάθε τόσα βίντεο: έως (0 = όχι follow)", "fgap_max", "10", true);
 
         text(root, "Βήμα 3 — λειτουργίες", 16, true);
         button(root, "Like & scroll (άνοιξε βίντεο στο TikTok)", v -> startMode(BotService.Mode.LIKE_SCROLL));

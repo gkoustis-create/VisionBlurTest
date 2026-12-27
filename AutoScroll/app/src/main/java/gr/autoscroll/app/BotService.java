@@ -102,6 +102,10 @@ public class BotService extends AccessibilityService {
         idleRounds = 0;
         doneThisRun = 0;
         useGesture = false;
+        sinceFollow = 0;
+        followEvery = nextFollowGap();
+        followNext = false;
+        followMisses = 0;
         showStop();
         switch (m) {
             case LIKE_SCROLL: status = "Like & scroll ξεκίνησε"; post(500, this::likeScrollTick); break;
@@ -319,6 +323,10 @@ public class BotService extends AccessibilityService {
     }
 
     private int videosSinceBreak = 0;
+    private int sinceFollow = 0;
+    private int followEvery = 6;
+    private boolean followNext = false;
+    private int followMisses = 0;
     private int breakAt = 50;
     private boolean useGesture = false;
 
@@ -354,6 +362,42 @@ public class BotService extends AccessibilityService {
 
     // ---------------------------------------------------------------- Like & scroll
 
+    // Κάθε πόσα βίντεο θα γίνεται follow (τυχαίο ανάμεσα σε min και max). max = 0 σημαίνει καθόλου follow.
+    private int nextFollowGap() {
+        int min = Math.max(1, Limits.getInt(this, "fgap_min", 3));
+        int max = Limits.getInt(this, "fgap_max", 10);
+        if (max <= 0) return Integer.MAX_VALUE;
+        if (max < min) max = min;
+        return min + rnd.nextInt(max - min + 1);
+    }
+
+    private boolean isFeedFollowLabel(String l) {
+        if (labels("lbl_follow", DEF_FOLLOW).contains(l)) return true;
+        return l.startsWith("follow ") || l.startsWith("ακολούθηση ");
+    }
+
+    private AccessibilityNodeInfo findFeedFollow(AccessibilityNodeInfo n, int depth) {
+        if (n == null || depth > 45) return null;
+        String l = labelOf(n);
+        if (l != null && n.isVisibleToUser() && isFeedFollowLabel(l)) {
+            Rect r = new Rect();
+            n.getBoundsInScreen(r);
+            if (r.centerX() > screenW() * 0.7f) return n; // η δεξιά στήλη του βίντεο
+        }
+        for (int i = 0; i < n.getChildCount(); i++) {
+            AccessibilityNodeInfo r = findFeedFollow(n.getChild(i), depth + 1);
+            if (r != null) return r;
+        }
+        return null;
+    }
+
+    private boolean tryFollowInFeed() {
+        AccessibilityNodeInfo root = tiktokRoot();
+        if (root == null) return false;
+        AccessibilityNodeInfo n = findFeedFollow(root, 0);
+        return n != null && clickNode(n);
+    }
+
     private void likeScrollTick() {
         if (tiktokRoot() == null) {
             status = "Άνοιξε το TikTok σε βίντεο (περιμένω)";
@@ -373,9 +417,33 @@ public class BotService extends AccessibilityService {
                 doneThisRun++;
             });
         }
+        boolean doFollow = followNext;
+        followNext = false;
+        if (doFollow && watch < 6000) watch = 6000 + rnd.nextInt(2000);
+        if (doFollow && Limits.dayAllowed(this, "follow") && Limits.hourAllowed(this, "follow")) {
+            long tf = 2500 + rnd.nextInt(2500);
+            post(tf, () -> {
+                if (tryFollowInFeed()) {
+                    Limits.inc(this, "follow");
+                    doneThisRun++;
+                    followMisses = 0;
+                    status = "Έκανα follow στον δημιουργό του βίντεο · " + Limits.summary(this);
+                } else {
+                    followMisses++;
+                    status = "Δεν βρήκα το κουμπί Follow στο βίντεο (" + followMisses
+                            + "). Αν επαναλαμβάνεται, πάτα Dump οθόνης ενώ βλέπεις βίντεο.";
+                }
+            });
+        }
         status = "Like & scroll: βλέπω βίντεο " + (watch / 1000) + " δευτ. · " + Limits.summary(this);
         post(watch, () -> swipeNextVideo(() -> {
             videosSinceBreak++;
+            sinceFollow++;
+            if (sinceFollow >= followEvery) {
+                sinceFollow = 0;
+                followNext = true;
+                followEvery = nextFollowGap();
+            }
             if (videosSinceBreak >= breakAt) {
                 videosSinceBreak = 0;
                 breakAt = 40 + rnd.nextInt(41);
