@@ -123,8 +123,8 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         // Νέες προεπιλογές για το like (μία φορά): 50% και 300 την ημέρα
-        if (Limits.getInt(this, "defaults_v", 0) < 2) {
-            Limits.prefs(this).edit().putInt("like_pct", 50).putInt("cap_like", 300).putInt("defaults_v", 2).apply();
+        if (Limits.getInt(this, "defaults_v", 0) < 3) {
+            Limits.prefs(this).edit().putInt("like_pct", 85).putInt("cap_like", 300).putInt("visit_min", 2).putInt("visit_max", 3).putInt("visit_likes", 4).putInt("defaults_v", 3).apply();
         }
         ScrollView sv = new ScrollView(this);
         LinearLayout root = new LinearLayout(this);

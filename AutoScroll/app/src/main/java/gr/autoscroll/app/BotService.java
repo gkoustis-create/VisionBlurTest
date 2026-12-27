@@ -331,6 +331,7 @@ public class BotService extends AccessibilityService {
     private boolean followNext = false;
     private int followMisses = 0;
     private int sinceVisit = 0;
+    private int videoCycle = 0;
     private int visitEvery = 12;
     private boolean visitNext = false;
     private int breakAt = 50;
@@ -592,6 +593,41 @@ public class BotService extends AccessibilityService {
         });
     }
 
+    private boolean isHomeNode(AccessibilityNodeInfo n, int depth) {
+        if (n == null || depth > 45) return false;
+        String l = labelOf(n);
+        if (l != null && n.isVisibleToUser()) {
+            Rect r = new Rect();
+            n.getBoundsInScreen(r);
+            if (r.centerY() > screenH() * 0.88f && (l.equals("home") || l.equals("αρχική") || l.equals("αρχικη"))) return true;
+            if (r.centerY() < screenH() * 0.14f && (l.equals("for you") || l.equals("για εσάς") || l.equals("following")
+                    || l.equals("ακολουθείτε") || l.equals("friends") || l.equals("φίλοι"))) return true;
+        }
+        for (int i = 0; i < n.getChildCount(); i++) if (isHomeNode(n.getChild(i), depth + 1)) return true;
+        return false;
+    }
+
+    private boolean isHomeFeed() {
+        AccessibilityNodeInfo r = tiktokRoot();
+        return r != null && (isHomeNode(r, 0) || findFeedFollow(r, 0) != null);
+    }
+
+    /** Πατάει «πίσω» μέχρι να δει ότι γύρισε στην αρχική ροή· αν δεν τα καταφέρει, σταματά αντί να κατεβαίνει μέσα στον λογαριασμό. */
+    private void exitToFeed(final int tries, final Runnable done) {
+        post(tries == 0 ? 900 : 1200, () -> {
+            if (tiktokRoot() == null) { done.run(); return; }
+            if (isHomeFeed()) {
+                status = "Γύρισα στη ροή · " + Limits.summary(this);
+                done.run();
+            } else if (tries >= 3) {
+                stop("Σταμάτησα: δεν κατάφερα να γυρίσω στην αρχική ροή μετά την επίσκεψη προφίλ. Γύρνα χειροκίνητα στην αρχική.");
+            } else {
+                performGlobalAction(GLOBAL_ACTION_BACK);
+                exitToFeed(tries + 1, done);
+            }
+        });
+    }
+
     /** Μπαίνει στο προφίλ του δημιουργού του βίντεο, γρήγορα like, σχόλιο στο 4ο, και γυρνάει πίσω. */
     private void visitProfile(final Runnable done) {
         AccessibilityNodeInfo root = tiktokRoot();
@@ -616,11 +652,11 @@ public class BotService extends AccessibilityService {
         }
         final float fx = tx, fy = ty;
         visitAbort = false;
-        final int likes = Math.max(4, Math.min(6, Limits.getInt(this, "visit_likes", 5)));
+        final int likes = 4; // ακριβώς 4 βίντεο: 3 like + σχόλιο στο 4ο
         status = "Επίσκεψη στο προφίλ του δημιουργού";
         List<Step> st = new ArrayList<>();
         st.add(new Step(600, () -> tapAt(fx, fy)));
-        st.add(new Step(2200, () -> {
+        st.add(new Step(1500, () -> {
             if (isLive()) { // μπήκαμε σε live: πίσω και τέλος επίσκεψης
                 visitAbort = true;
                 status = "Ήταν live, βγαίνω";
@@ -641,7 +677,7 @@ public class BotService extends AccessibilityService {
         }));
         for (int i = 1; i <= likes; i++) {
             final int idx = i;
-            st.add(new Step(i == 1 ? 2200 : 800 + rnd.nextInt(500), () -> {
+            st.add(new Step(i == 1 ? 1500 : 500 + rnd.nextInt(400), () -> {
                 if (isLive()) { // έφτασε σε live μέσα στη λίστα: έξοδος
                     visitAbort = true;
                     status = "Βρέθηκε live, βγαίνω";
@@ -652,14 +688,11 @@ public class BotService extends AccessibilityService {
                 if (idx == 4) postComment(); else likeInProfile();
             }));
             if (idx == 4) {
-                st.add(new Step(6500, () -> { })); // χρόνος για να στείλει και να κλείσει το σχόλιο
+                st.add(new Step(5200, () -> { })); // χρόνος για να στείλει και να κλείσει το σχόλιο
             }
-            if (i < likes) st.add(new Step(900 + rnd.nextInt(500), () -> swipeNextVideo(null)));
+            if (i < likes) st.add(new Step(700 + rnd.nextInt(300), () -> swipeNextVideo(null)));
         }
-        st.add(new Step(1000, () -> performGlobalAction(GLOBAL_ACTION_BACK)));
-        st.add(new Step(1300, () -> performGlobalAction(GLOBAL_ACTION_BACK)));
-        st.add(new Step(1500, () -> { status = "Γύρισα στη ροή · " + Limits.summary(this); }));
-        runSeq(st, 0, done);
+        runSeq(st, 0, () -> exitToFeed(0, done));
     }
 
     private void likeScrollTick() {
@@ -687,13 +720,19 @@ public class BotService extends AccessibilityService {
             visitProfile(this::likeScrollTick);
             return;
         }
-        // Πιο γρήγορα: συνήθως 3-9 δευτ., και κάθε τόσο ένα βίντεο που το βλέπει περισσότερο
-        long watch = 3000 + rnd.nextInt(6000);
-        if (rnd.nextInt(100) < 12) watch = 12000 + rnd.nextInt(13000);
+        // Ρυθμός: 4 γρήγορα βίντεο (~2 δευτ.) και στο 5ο στάση 5-7 δευτ. (μερικές φορές ~10)
+        boolean slowOne = (videoCycle % 5) == 4;
+        long watch;
+        if (slowOne) {
+            watch = 5000 + rnd.nextInt(2000);
+            if (rnd.nextInt(100) < 20) watch = 9500 + rnd.nextInt(1500);
+        } else {
+            watch = 1900 + rnd.nextInt(700);
+        }
         boolean wantLike = rnd.nextInt(100) < Limits.getInt(this, "like_pct", 30)
                 && Limits.dayAllowed(this, "like") && Limits.hourAllowed(this, "like");
         if (wantLike) {
-            long t = 1000 + (long) (rnd.nextDouble() * Math.max(800, watch * 0.6 - 1000));
+            long t = slowOne ? 2500 + rnd.nextInt(1500) : 700 + rnd.nextInt(500);
             post(t, () -> {
                 tapTwice();
                 Limits.inc(this, "like");
@@ -702,9 +741,9 @@ public class BotService extends AccessibilityService {
         }
         boolean doFollow = followNext;
         followNext = false;
-        if (doFollow && watch < 6000) watch = 6000 + rnd.nextInt(2000);
+        if (doFollow && watch < 4500) watch = 4500 + rnd.nextInt(1500);
         if (doFollow && Limits.dayAllowed(this, "follow") && Limits.hourAllowed(this, "follow")) {
-            long tf = 2500 + rnd.nextInt(2500);
+            long tf = 1500 + rnd.nextInt(1500);
             post(tf, () -> {
                 if (tryFollowInFeed()) {
                     Limits.inc(this, "follow");
@@ -721,6 +760,7 @@ public class BotService extends AccessibilityService {
         status = "Like & scroll: βλέπω βίντεο " + (watch / 1000) + " δευτ. · " + Limits.summary(this);
         post(watch, () -> swipeNextVideo(() -> {
             videosSinceBreak++;
+            videoCycle++;
             sinceFollow++;
             sinceVisit++;
             if (sinceVisit >= visitEvery) {
@@ -739,7 +779,7 @@ public class BotService extends AccessibilityService {
                 status = "Μικρή παύση " + (pause / 1000) + " δευτ. · " + Limits.summary(this);
                 post(pause, this::likeScrollTick);
             } else {
-                post(300 + rnd.nextInt(400), this::likeScrollTick);
+                post(200 + rnd.nextInt(250), this::likeScrollTick);
             }
         }));
     }
