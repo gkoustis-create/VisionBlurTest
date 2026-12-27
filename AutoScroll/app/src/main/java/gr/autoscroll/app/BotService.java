@@ -623,7 +623,7 @@ public class BotService extends AccessibilityService {
         Set<String> cur = barLabels();
         int same = 0;
         for (String l : homeSig) if (cur.contains(l)) same++;
-        return same >= Math.max(2, (homeSig.size() * 7) / 10);
+        return same >= Math.max(1, homeSig.size() / 2);
     }
 
     private final StringBuilder trace = new StringBuilder();
@@ -676,7 +676,8 @@ public class BotService extends AccessibilityService {
                 status = "Γύρισα στη ροή · " + Limits.summary(this);
                 done.run();
             } else if (tries >= 3) {
-                stop("Σταμάτησα: δεν κατάφερα να γυρίσω στην αρχική ροή μετά την επίσκεψη προφίλ. Γύρνα χειροκίνητα στην αρχική.");
+                lastResult = "Σταμάτησα στην έξοδο από προφίλ. Υπογραφή αρχικής: " + homeSig + " · τώρα βλέπω: " + barLabels();
+                stop("Σταμάτησα: δεν κατάφερα να γυρίσω στην αρχική ροή μετά την επίσκεψη προφίλ. (Αποτέλεσμα ελέγχου → βλέπε πιο κάτω· πάτα Αντιγραφή dump)");
             } else {
                 performGlobalAction(GLOBAL_ACTION_BACK);
                 exitToFeed(tries + 1, done);
