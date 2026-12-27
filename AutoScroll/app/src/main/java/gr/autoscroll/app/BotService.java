@@ -106,6 +106,9 @@ public class BotService extends AccessibilityService {
         followEvery = nextFollowGap();
         followNext = false;
         followMisses = 0;
+        sinceVisit = 0;
+        visitEvery = nextVisitGap();
+        visitNext = false;
         showStop();
         switch (m) {
             case LIKE_SCROLL: status = "Like & scroll ξεκίνησε"; post(500, this::likeScrollTick); break;
@@ -327,6 +330,9 @@ public class BotService extends AccessibilityService {
     private int followEvery = 6;
     private boolean followNext = false;
     private int followMisses = 0;
+    private int sinceVisit = 0;
+    private int visitEvery = 12;
+    private boolean visitNext = false;
     private int breakAt = 50;
     private boolean useGesture = false;
 
@@ -398,10 +404,213 @@ public class BotService extends AccessibilityService {
         return n != null && clickNode(n);
     }
 
+    // ---------------------------------------------------------------- επίσκεψη προφίλ
+
+    private int nextVisitGap() {
+        int min = Math.max(1, Limits.getInt(this, "visit_min", 10));
+        int max = Limits.getInt(this, "visit_max", 15);
+        if (max <= 0) return Integer.MAX_VALUE;
+        if (max < min) max = min;
+        return min + rnd.nextInt(max - min + 1);
+    }
+
+    private static class Step {
+        final long delay; final Runnable r;
+        Step(long d, Runnable r) { this.delay = d; this.r = r; }
+    }
+
+    private void runSeq(final List<Step> steps, final int i, final Runnable done) {
+        if (i >= steps.size()) { if (done != null) done.run(); return; }
+        final Step s = steps.get(i);
+        post(s.delay, () -> { s.r.run(); runSeq(steps, i + 1, done); });
+    }
+
+    private void tapAt(float x, float y) {
+        Path p = new Path();
+        p.moveTo(x, y);
+        GestureDescription g = new GestureDescription.Builder()
+                .addStroke(new GestureDescription.StrokeDescription(p, 0, 50)).build();
+        dispatchGesture(g, null, null);
+    }
+
+    private AccessibilityNodeInfo findRight(AccessibilityNodeInfo n, String[] words, int depth) {
+        if (n == null || depth > 45) return null;
+        String l = labelOf(n);
+        if (l != null && n.isVisibleToUser()) {
+            for (String w : words) {
+                if (l.contains(w)) {
+                    Rect r = new Rect();
+                    n.getBoundsInScreen(r);
+                    if (r.centerX() > screenW() * 0.7f) return n;
+                }
+            }
+        }
+        for (int i = 0; i < n.getChildCount(); i++) {
+            AccessibilityNodeInfo r = findRight(n.getChild(i), words, depth + 1);
+            if (r != null) return r;
+        }
+        return null;
+    }
+
+    private AccessibilityNodeInfo findEditable(AccessibilityNodeInfo n, int depth) {
+        if (n == null || depth > 45) return null;
+        if (n.isEditable() && n.isVisibleToUser()) return n;
+        for (int i = 0; i < n.getChildCount(); i++) {
+            AccessibilityNodeInfo r = findEditable(n.getChild(i), depth + 1);
+            if (r != null) return r;
+        }
+        return null;
+    }
+
+    private AccessibilityNodeInfo findAnyLabel(AccessibilityNodeInfo n, String[] exact, int depth) {
+        if (n == null || depth > 45) return null;
+        String l = labelOf(n);
+        if (l != null && n.isVisibleToUser()) {
+            for (String w : exact) if (l.equals(w)) return n;
+        }
+        for (int i = 0; i < n.getChildCount(); i++) {
+            AccessibilityNodeInfo r = findAnyLabel(n.getChild(i), exact, depth + 1);
+            if (r != null) return r;
+        }
+        return null;
+    }
+
+    private void collectThumbs(AccessibilityNodeInfo n, List<Rect> out, int depth) {
+        if (n == null || depth > 45) return;
+        if (n.isClickable() && n.isVisibleToUser()) {
+            Rect r = new Rect();
+            n.getBoundsInScreen(r);
+            if (r.width() > screenW() * 0.27f && r.width() < screenW() * 0.42f
+                    && r.height() > r.width() * 0.9f && r.centerY() > screenH() * 0.45f) out.add(r);
+        }
+        for (int i = 0; i < n.getChildCount(); i++) collectThumbs(n.getChild(i), out, depth + 1);
+    }
+
+    private String pickComment() {
+        String s = Limits.getStr(this, "comment_text", "\uD83D\uDC51");
+        if (s == null) return "";
+        String[] parts = s.split("\\|");
+        List<String> ok = new ArrayList<>();
+        for (String p : parts) if (!p.trim().isEmpty()) ok.add(p.trim());
+        return ok.isEmpty() ? "" : ok.get(rnd.nextInt(ok.size()));
+    }
+
+    private void likeInProfile() {
+        if (Limits.dayAllowed(this, "like") && Limits.hourAllowed(this, "like")) {
+            tapTwice();
+            Limits.inc(this, "like");
+            doneThisRun++;
+        }
+    }
+
+    private void postComment() {
+        final String msg = pickComment();
+        if (msg.isEmpty() || !Limits.dayAllowed(this, "comment") || !Limits.hourAllowed(this, "comment")) return;
+        AccessibilityNodeInfo root = tiktokRoot();
+        if (root == null) return;
+        AccessibilityNodeInfo cb = findRight(root, new String[]{"comment", "σχόλι"}, 0);
+        if (cb == null || !clickNode(cb)) { status = "Δεν βρήκα το κουμπί σχολίων (κάνε Dump οθόνης σε βίντεο)"; return; }
+        post(1800, () -> {
+            AccessibilityNodeInfo r2 = tiktokRoot();
+            AccessibilityNodeInfo ed = r2 == null ? null : findEditable(r2, 0);
+            if (ed == null) { status = "Δεν βρήκα το πεδίο σχολίου"; performGlobalAction(GLOBAL_ACTION_BACK); return; }
+            ed.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
+            android.os.Bundle args = new android.os.Bundle();
+            args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, msg);
+            ed.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args);
+            post(900, () -> {
+                AccessibilityNodeInfo r3 = tiktokRoot();
+                AccessibilityNodeInfo send = r3 == null ? null : findAnyLabel(r3,
+                        new String[]{"post", "send", "post comment", "δημοσίευση", "αποστολή", "υποβολή"}, 0);
+                boolean ok = send != null && clickNode(send);
+                if (!ok) {
+                    AccessibilityNodeInfo ed2 = r3 == null ? null : findEditable(r3, 0);
+                    if (ed2 != null) ok = ed2.performAction(
+                            AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId());
+                }
+                if (ok) {
+                    Limits.inc(this, "comment");
+                    doneThisRun++;
+                    status = "Έγραψα σχόλιο · " + Limits.summary(this);
+                } else {
+                    status = "Έγραψα το σχόλιο αλλά δεν βρήκα το κουμπί αποστολής";
+                }
+                post(1500, () -> {
+                    performGlobalAction(GLOBAL_ACTION_BACK); // κλείνει το πληκτρολόγιο ή το φύλλο σχολίων
+                    post(900, () -> {
+                        AccessibilityNodeInfo r4 = tiktokRoot();
+                        if (r4 != null && findEditable(r4, 0) != null) performGlobalAction(GLOBAL_ACTION_BACK);
+                    });
+                });
+            });
+        });
+    }
+
+    /** Μπαίνει στο προφίλ του δημιουργού του βίντεο, γρήγορα like, σχόλιο στο 4ο, και γυρνάει πίσω. */
+    private void visitProfile(final Runnable done) {
+        AccessibilityNodeInfo root = tiktokRoot();
+        if (root == null) { post(3000, done); return; }
+        float tx = -1, ty = -1;
+        AccessibilityNodeInfo av = findRight(root, new String[]{"profile", "προφίλ"}, 0);
+        Rect r = new Rect();
+        if (av != null) {
+            av.getBoundsInScreen(r);
+            tx = r.centerX(); ty = r.centerY();
+        } else {
+            AccessibilityNodeInfo f = findFeedFollow(root, 0);
+            if (f != null) {
+                f.getBoundsInScreen(r);
+                tx = r.centerX(); ty = r.centerY() - screenH() * 0.045f; // η φωτογραφία είναι ακριβώς πάνω από το «+»
+            }
+        }
+        if (tx < 0) {
+            status = "Δεν βρήκα τη φωτογραφία του δημιουργού (παραλείπω την επίσκεψη προφίλ)";
+            post(1500, done);
+            return;
+        }
+        final float fx = tx, fy = ty;
+        final int likes = Math.max(4, Math.min(6, Limits.getInt(this, "visit_likes", 5)));
+        status = "Επίσκεψη στο προφίλ του δημιουργού";
+        List<Step> st = new ArrayList<>();
+        st.add(new Step(600, () -> tapAt(fx, fy)));
+        st.add(new Step(2800, () -> {
+            AccessibilityNodeInfo r2 = tiktokRoot();
+            List<Rect> th = new ArrayList<>();
+            if (r2 != null) collectThumbs(r2, th, 0);
+            if (!th.isEmpty()) {
+                Rect best = th.get(0);
+                for (Rect x : th) if (x.top < best.top - 20 || (Math.abs(x.top - best.top) <= 20 && x.left < best.left)) best = x;
+                tapAt(best.centerX(), best.centerY());
+            } else {
+                tapAt(screenW() * 0.17f, screenH() * 0.74f); // πρώτο βίντεο του προφίλ (εκτίμηση)
+            }
+        }));
+        for (int i = 1; i <= likes; i++) {
+            final int idx = i;
+            st.add(new Step(i == 1 ? 2200 : 800 + rnd.nextInt(500), () -> {
+                if (idx == 4) postComment(); else likeInProfile();
+            }));
+            if (idx == 4) {
+                st.add(new Step(6500, () -> { })); // χρόνος για να στείλει και να κλείσει το σχόλιο
+            }
+            if (i < likes) st.add(new Step(900 + rnd.nextInt(500), () -> swipeNextVideo(null)));
+        }
+        st.add(new Step(1000, () -> performGlobalAction(GLOBAL_ACTION_BACK)));
+        st.add(new Step(1300, () -> performGlobalAction(GLOBAL_ACTION_BACK)));
+        st.add(new Step(1500, () -> { status = "Γύρισα στη ροή · " + Limits.summary(this); }));
+        runSeq(st, 0, done);
+    }
+
     private void likeScrollTick() {
         if (tiktokRoot() == null) {
             status = "Άνοιξε το TikTok σε βίντεο (περιμένω)";
             post(3000, this::likeScrollTick);
+            return;
+        }
+        if (visitNext) {
+            visitNext = false;
+            visitEvery = nextVisitGap();
+            visitProfile(this::likeScrollTick);
             return;
         }
         // Πιο γρήγορα: συνήθως 3-9 δευτ., και κάθε τόσο ένα βίντεο που το βλέπει περισσότερο
@@ -439,6 +648,11 @@ public class BotService extends AccessibilityService {
         post(watch, () -> swipeNextVideo(() -> {
             videosSinceBreak++;
             sinceFollow++;
+            sinceVisit++;
+            if (sinceVisit >= visitEvery) {
+                sinceVisit = 0;
+                visitNext = true;
+            }
             if (sinceFollow >= followEvery) {
                 sinceFollow = 0;
                 followNext = true;

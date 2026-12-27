@@ -19,6 +19,7 @@ final class Limits {
         switch (kind) {
             case "like": return 600;
             case "follow": return 100;
+            case "comment": return 40;
             default: return 100; // unfollow
         }
     }
@@ -28,6 +29,7 @@ final class Limits {
         switch (kind) {
             case "like": return 100;
             case "follow": return 10;
+            case "comment": return 6;
             default: return 12; // unfollow
         }
     }
@@ -36,6 +38,7 @@ final class Limits {
         switch (kind) {
             case "like": return 300;
             case "follow": return 30;
+            case "comment": return 15;
             default: return 40;
         }
     }
@@ -114,6 +117,7 @@ final class Limits {
     static String summary(Context c) {
         return "Σήμερα: like " + doneToday(c, "like") + "/" + dayCap(c, "like")
                 + " · follow " + doneToday(c, "follow") + "/" + dayCap(c, "follow")
+                + " · σχόλια " + doneToday(c, "comment") + "/" + dayCap(c, "comment")
                 + " · unfollow " + doneToday(c, "unfollow") + "/" + dayCap(c, "unfollow");
     }
 }
