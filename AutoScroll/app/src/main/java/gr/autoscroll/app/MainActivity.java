@@ -122,6 +122,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        // Νέες προεπιλογές για το like (μία φορά): 50% και 300 την ημέρα
+        if (Limits.getInt(this, "defaults_v", 0) < 2) {
+            Limits.prefs(this).edit().putInt("like_pct", 50).putInt("cap_like", 300).putInt("defaults_v", 2).apply();
+        }
         ScrollView sv = new ScrollView(this);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -146,9 +150,9 @@ public class MainActivity extends Activity {
                 startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
 
         text(root, "Βήμα 2 — ρυθμίσεις ασφαλείας", 16, true);
-        text(root, "Τα όρια έχουν σταθερό ταβάνι που δεν ξεπερνιέται (like 300, follow 100, unfollow 100 ανά ημέρα, "
-                + "και ανά ώρα like 40, follow 10, unfollow 12).", 12, false);
-        field(root, "Πιθανότητα like σε κάθε βίντεο (%)", "like_pct", "30", true);
+        text(root, "Τα όρια έχουν σταθερό ταβάνι που δεν ξεπερνιέται (like 600, follow 100, unfollow 100 ανά ημέρα, "
+                + "και ανά ώρα like 100, follow 10, unfollow 12).", 12, false);
+        field(root, "Πιθανότητα like σε κάθε βίντεο (%)", "like_pct", "50", true);
         field(root, "Μέγιστα like ανά ημέρα", "cap_like", String.valueOf(Limits.defaultDay("like")), true);
         field(root, "Μέγιστα follow ανά ημέρα", "cap_follow", String.valueOf(Limits.defaultDay("follow")), true);
         field(root, "Μέγιστα unfollow ανά ημέρα", "cap_unfollow", String.valueOf(Limits.defaultDay("unfollow")), true);

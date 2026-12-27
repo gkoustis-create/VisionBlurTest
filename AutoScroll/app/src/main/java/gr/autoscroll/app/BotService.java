@@ -318,6 +318,8 @@ public class BotService extends AccessibilityService {
         return false;
     }
 
+    private int videosSinceBreak = 0;
+    private int breakAt = 50;
     private boolean useGesture = false;
 
     private void scrollListDown(AccessibilityNodeInfo root) {
@@ -358,11 +360,13 @@ public class BotService extends AccessibilityService {
             post(3000, this::likeScrollTick);
             return;
         }
-        long watch = 6000 + rnd.nextInt(14000);
+        // Πιο γρήγορα: συνήθως 3-9 δευτ., και κάθε τόσο ένα βίντεο που το βλέπει περισσότερο
+        long watch = 3000 + rnd.nextInt(6000);
+        if (rnd.nextInt(100) < 12) watch = 12000 + rnd.nextInt(13000);
         boolean wantLike = rnd.nextInt(100) < Limits.getInt(this, "like_pct", 30)
                 && Limits.dayAllowed(this, "like") && Limits.hourAllowed(this, "like");
         if (wantLike) {
-            long t = 1500 + (long) (rnd.nextDouble() * Math.max(1000, watch * 0.6 - 1500));
+            long t = 1000 + (long) (rnd.nextDouble() * Math.max(800, watch * 0.6 - 1000));
             post(t, () -> {
                 tapTwice();
                 Limits.inc(this, "like");
@@ -370,7 +374,18 @@ public class BotService extends AccessibilityService {
             });
         }
         status = "Like & scroll: βλέπω βίντεο " + (watch / 1000) + " δευτ. · " + Limits.summary(this);
-        post(watch, () -> swipeNextVideo(() -> post(400, this::likeScrollTick)));
+        post(watch, () -> swipeNextVideo(() -> {
+            videosSinceBreak++;
+            if (videosSinceBreak >= breakAt) {
+                videosSinceBreak = 0;
+                breakAt = 40 + rnd.nextInt(41);
+                long pause = 30000 + rnd.nextInt(60000);
+                status = "Μικρή παύση " + (pause / 1000) + " δευτ. · " + Limits.summary(this);
+                post(pause, this::likeScrollTick);
+            } else {
+                post(300 + rnd.nextInt(400), this::likeScrollTick);
+            }
+        }));
     }
 
     // ---------------------------------------------------------------- Scan (read-only)

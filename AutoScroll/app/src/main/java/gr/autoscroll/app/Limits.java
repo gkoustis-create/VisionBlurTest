@@ -17,7 +17,7 @@ final class Limits {
     // Απόλυτα ταβάνια ανά ημέρα (όσο κι αν ζητήσεις στις ρυθμίσεις)
     static int ceilDay(String kind) {
         switch (kind) {
-            case "like": return 300;
+            case "like": return 600;
             case "follow": return 100;
             default: return 100; // unfollow
         }
@@ -26,7 +26,7 @@ final class Limits {
     // Όριο ανά ώρα (σταθερό)
     static int hourCap(String kind) {
         switch (kind) {
-            case "like": return 40;
+            case "like": return 100;
             case "follow": return 10;
             default: return 12; // unfollow
         }
@@ -34,7 +34,7 @@ final class Limits {
 
     static int defaultDay(String kind) {
         switch (kind) {
-            case "like": return 100;
+            case "like": return 300;
             case "follow": return 30;
             default: return 40;
         }
