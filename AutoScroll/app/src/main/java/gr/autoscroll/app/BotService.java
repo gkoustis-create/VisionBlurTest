@@ -406,6 +406,30 @@ public class BotService extends AccessibilityService {
 
     // ---------------------------------------------------------------- επίσκεψη προφίλ
 
+    // Live: μικρή ετικέτα με "live"/"ζωντανά" κάτω από τη μπάρα των tabs (οι περιγραφές βίντεο είναι μακρύτερες)
+    private boolean isLiveNode(AccessibilityNodeInfo n, int depth) {
+        if (n == null || depth > 45) return false;
+        String l = labelOf(n);
+        if (l != null && l.length() <= 22 && n.isVisibleToUser()
+                && (l.contains("live") || l.contains("ζωντανά") || l.contains("ζωντανή"))) {
+            Rect r = new Rect();
+            n.getBoundsInScreen(r);
+            if (r.centerY() > screenH() * 0.12f) return true;
+        }
+        for (int i = 0; i < n.getChildCount(); i++) {
+            if (isLiveNode(n.getChild(i), depth + 1)) return true;
+        }
+        return false;
+    }
+
+    private boolean isLive() {
+        AccessibilityNodeInfo r = tiktokRoot();
+        return r != null && isLiveNode(r, 0);
+    }
+
+    private boolean visitAbort = false;
+    private int liveStreak = 0;
+
     private int nextVisitGap() {
         int min = Math.max(1, Limits.getInt(this, "visit_min", 10));
         int max = Limits.getInt(this, "visit_max", 15);
@@ -422,7 +446,7 @@ public class BotService extends AccessibilityService {
     private void runSeq(final List<Step> steps, final int i, final Runnable done) {
         if (i >= steps.size()) { if (done != null) done.run(); return; }
         final Step s = steps.get(i);
-        post(s.delay, () -> { s.r.run(); runSeq(steps, i + 1, done); });
+        post(visitAbort ? 200 : s.delay, () -> { if (!visitAbort) s.r.run(); runSeq(steps, i + 1, done); });
     }
 
     private void tapAt(float x, float y) {
@@ -591,11 +615,19 @@ public class BotService extends AccessibilityService {
             return;
         }
         final float fx = tx, fy = ty;
+        visitAbort = false;
         final int likes = Math.max(4, Math.min(6, Limits.getInt(this, "visit_likes", 5)));
         status = "Επίσκεψη στο προφίλ του δημιουργού";
         List<Step> st = new ArrayList<>();
         st.add(new Step(600, () -> tapAt(fx, fy)));
-        st.add(new Step(2800, () -> {
+        st.add(new Step(2200, () -> {
+            if (isLive()) { // μπήκαμε σε live: πίσω και τέλος επίσκεψης
+                visitAbort = true;
+                status = "Ήταν live, βγαίνω";
+                performGlobalAction(GLOBAL_ACTION_BACK);
+            }
+        }));
+        st.add(new Step(600, () -> {
             AccessibilityNodeInfo r2 = tiktokRoot();
             List<Rect> th = new ArrayList<>();
             if (r2 != null) collectThumbs(r2, th, 0);
@@ -610,6 +642,13 @@ public class BotService extends AccessibilityService {
         for (int i = 1; i <= likes; i++) {
             final int idx = i;
             st.add(new Step(i == 1 ? 2200 : 800 + rnd.nextInt(500), () -> {
+                if (isLive()) { // έφτασε σε live μέσα στη λίστα: έξοδος
+                    visitAbort = true;
+                    status = "Βρέθηκε live, βγαίνω";
+                    performGlobalAction(GLOBAL_ACTION_BACK);
+                    performGlobalAction(GLOBAL_ACTION_BACK);
+                    return;
+                }
                 if (idx == 4) postComment(); else likeInProfile();
             }));
             if (idx == 4) {
@@ -629,6 +668,19 @@ public class BotService extends AccessibilityService {
             post(3000, this::likeScrollTick);
             return;
         }
+        if (isLive()) {
+            liveStreak++;
+            status = "Είναι live — το προσπερνάω (δεν μπαίνω)";
+            if (liveStreak >= 4) { // κόλλησε σε ροή από live: βγες
+                liveStreak = 0;
+                performGlobalAction(GLOBAL_ACTION_BACK);
+                post(2000, this::likeScrollTick);
+                return;
+            }
+            post(700 + rnd.nextInt(500), () -> swipeNextVideo(() -> post(900, this::likeScrollTick)));
+            return;
+        }
+        liveStreak = 0;
         if (visitNext) {
             visitNext = false;
             visitEvery = nextVisitGap();
