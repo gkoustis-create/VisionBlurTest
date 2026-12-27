@@ -511,15 +511,6 @@ public class BotService extends AccessibilityService {
         for (int i = 0; i < n.getChildCount(); i++) collectThumbs(n.getChild(i), out, depth + 1);
     }
 
-    private String pickComment() {
-        String s = Limits.getStr(this, "comment_text", "\uD83D\uDC51");
-        if (s == null) return "";
-        String[] parts = s.split("\\|");
-        List<String> ok = new ArrayList<>();
-        for (String p : parts) if (!p.trim().isEmpty()) ok.add(p.trim());
-        return ok.isEmpty() ? "" : ok.get(rnd.nextInt(ok.size()));
-    }
-
     private void likeInProfile() {
         if (Limits.dayAllowed(this, "like") && Limits.hourAllowed(this, "like")) {
             tapTwice();
@@ -528,164 +519,7 @@ public class BotService extends AccessibilityService {
         }
     }
 
-    private AccessibilityNodeInfo rightmostClickable(AccessibilityNodeInfo n, Rect ed, int depth, AccessibilityNodeInfo best) {
-        if (n == null || depth > 45) return best;
-        if (n.isClickable() && n.isVisibleToUser() && !n.isEditable()) {
-            Rect r = new Rect();
-            n.getBoundsInScreen(r);
-            if (Math.abs(r.centerY() - ed.centerY()) < 100 && r.centerX() > screenW() * 0.75f) {
-                Rect br = new Rect();
-                if (best != null) best.getBoundsInScreen(br);
-                if (best == null || r.centerX() > br.centerX()) best = n;
-            }
-        }
-        for (int i = 0; i < n.getChildCount(); i++) best = rightmostClickable(n.getChild(i), ed, depth + 1, best);
-        return best;
-    }
-
-    private void postComment() {
-        final String msg = pickComment();
-        if (msg.isEmpty() || !Limits.dayAllowed(this, "comment") || !Limits.hourAllowed(this, "comment")) return;
-        AccessibilityNodeInfo root = tiktokRoot();
-        if (root == null) return;
-        AccessibilityNodeInfo cb = findRight(root, new String[]{"comment", "σχόλι"}, 0);
-        if (cb == null || !clickNode(cb)) { status = "Δεν βρήκα το κουμπί σχολίων (κάνε Dump οθόνης σε βίντεο)"; return; }
-        post(1800, () -> {
-            snap("μετά το πάτημα στα σχόλια");
-            AccessibilityNodeInfo r2 = tiktokRoot();
-            AccessibilityNodeInfo ed = r2 == null ? null : findEditable(r2, 0);
-            if (ed == null) { status = "Δεν βρήκα το πεδίο σχολίου"; performGlobalAction(GLOBAL_ACTION_BACK); return; }
-            ed.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
-            android.os.Bundle args = new android.os.Bundle();
-            args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, msg);
-            ed.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args);
-            post(900, () -> {
-                snap("μετά το γράψιμο του σχολίου");
-                AccessibilityNodeInfo r3 = tiktokRoot();
-                AccessibilityNodeInfo send = r3 == null ? null : findAnyLabel(r3,
-                        new String[]{"post", "send", "post comment", "publish", "δημοσίευση", "αποστολή", "υποβολή", "αποστολή σχολίου"}, 0);
-                boolean ok = send != null && clickNode(send);
-                if (!ok && r3 != null) {
-                    // το πιο δεξιό κουμπί στην ίδια γραμμή με το πεδίο σχολίου (το βελάκι αποστολής)
-                    AccessibilityNodeInfo ed2 = findEditable(r3, 0);
-                    Rect er = new Rect();
-                    if (ed2 != null) ed2.getBoundsInScreen(er);
-                    AccessibilityNodeInfo best = ed2 == null ? null : rightmostClickable(r3, er, 0, null);
-                    if (best != null) ok = clickNode(best);
-                    if (!ok && ed2 != null) {
-                        tapAt(screenW() * 0.93f, er.centerY());
-                        ok = true;
-                    }
-                }
-                if (ok) {
-                    Limits.inc(this, "comment");
-                    doneThisRun++;
-                    status = "Έγραψα σχόλιο · " + Limits.summary(this);
-                } else {
-                    status = "Έγραψα το σχόλιο αλλά δεν βρήκα το κουμπί αποστολής";
-                }
-                post(1500, () -> {
-                    snap("μετά την αποστολή (ok=" + Limits.doneToday(this, "comment") + " σχόλια σήμερα)");
-                    performGlobalAction(GLOBAL_ACTION_BACK); // κλείνει το πληκτρολόγιο ή το φύλλο σχολίων
-                    post(900, () -> {
-                        AccessibilityNodeInfo r4 = tiktokRoot();
-                        if (r4 != null && findEditable(r4, 0) != null) performGlobalAction(GLOBAL_ACTION_BACK);
-                    });
-                });
-            });
-        });
-    }
-
-    // Υπογραφή της αρχικής: οι ετικέτες της πάνω και κάτω μπάρας (μαθαίνεται πριν την επίσκεψη, δεν μαντεύουμε ονόματα)
-    private Set<String> barLabels() {
-        Set<String> out = new HashSet<>();
-        AccessibilityNodeInfo r = tiktokRoot();
-        if (r != null) barWalk(r, out, 0);
-        return out;
-    }
-
-    private void barWalk(AccessibilityNodeInfo n, Set<String> out, int depth) {
-        if (n == null || depth > 45) return;
-        String l = labelOf(n);
-        if (l != null && l.length() <= 24 && n.isVisibleToUser()) {
-            Rect r = new Rect();
-            n.getBoundsInScreen(r);
-            if (r.centerY() > screenH() * 0.92f || r.centerY() < screenH() * 0.10f) out.add(l);
-        }
-        for (int i = 0; i < n.getChildCount(); i++) barWalk(n.getChild(i), out, depth + 1);
-    }
-
-    private Set<String> homeSig = new HashSet<>();
-
-    private boolean isHomeFeed() {
-        if (tiktokRoot() == null) return false;
-        if (homeSig.size() < 2) return false;
-        Set<String> cur = barLabels();
-        int same = 0;
-        for (String l : homeSig) if (cur.contains(l)) same++;
-        return same >= Math.max(1, homeSig.size() / 2);
-    }
-
-    private final StringBuilder trace = new StringBuilder();
-
-    /** Καταγράφει τι φαίνεται στην οθόνη (ετικέτες + θέση), για να βλέπω τι πήγε στραβά. */
-    private void snap(String tag) {
-        try {
-            StringBuilder sb = new StringBuilder("\n=== ").append(tag).append(" ===\n");
-            AccessibilityNodeInfo r = getRootInActiveWindow();
-            if (r == null) sb.append("(καμία οθόνη)\n");
-            else {
-                sb.append("package=").append(r.getPackageName()).append('\n');
-                snapWalk(r, sb, 0, new int[]{0});
-            }
-            trace.append(sb);
-            if (trace.length() > 60000) trace.delete(0, trace.length() - 60000);
-            lastDump = trace.toString();
-            saveFile("trace.txt", lastDump);
-        } catch (Throwable ignored) { }
-    }
-
-    private void snapWalk(AccessibilityNodeInfo n, StringBuilder sb, int depth, int[] cnt) {
-        if (n == null || depth > 45 || cnt[0] > 90) return;
-        if (n.isVisibleToUser()) {
-            String t = n.getText() == null ? "" : n.getText().toString();
-            String d = n.getContentDescription() == null ? "" : n.getContentDescription().toString();
-            if (t.length() > 40) t = t.substring(0, 40);
-            if (d.length() > 40) d = d.substring(0, 40);
-            if (!t.isEmpty() || !d.isEmpty() || n.isEditable()) {
-                Rect r = new Rect();
-                n.getBoundsInScreen(r);
-                String cls = n.getClassName() == null ? "?" : n.getClassName().toString();
-                cls = cls.substring(cls.lastIndexOf('.') + 1);
-                sb.append(cls).append(n.isClickable() ? " CLICK" : "").append(n.isEditable() ? " EDIT" : "")
-                        .append(t.isEmpty() ? "" : " t=\"" + t + "\"").append(d.isEmpty() ? "" : " d=\"" + d + "\"")
-                        .append(" [").append(r.left).append(',').append(r.top).append(',').append(r.right).append(',').append(r.bottom).append("]\n");
-                cnt[0]++;
-            }
-        }
-        for (int i = 0; i < n.getChildCount(); i++) snapWalk(n.getChild(i), sb, depth + 1, cnt);
-    }
-
-    /** Πατάει «πίσω» μέχρι να δει ότι γύρισε στην αρχική ροή· αν δεν τα καταφέρει, σταματά αντί να κατεβαίνει μέσα στον λογαριασμό. */
-    private void exitToFeed(final int tries, final Runnable done) {
-        post(tries == 0 ? 900 : 1200, () -> {
-            if (tiktokRoot() == null) { done.run(); return; }
-            snap("έξοδος, προσπάθεια " + tries);
-            boolean home = homeSig.size() >= 2 ? isHomeFeed() : tries >= 2; // χωρίς υπογραφή: 2 «πίσω» όπως πριν
-            if (home) {
-                status = "Γύρισα στη ροή · " + Limits.summary(this);
-                done.run();
-            } else if (tries >= 3) {
-                lastResult = "Σταμάτησα στην έξοδο από προφίλ. Υπογραφή αρχικής: " + homeSig + " · τώρα βλέπω: " + barLabels();
-                stop("Σταμάτησα: δεν κατάφερα να γυρίσω στην αρχική ροή μετά την επίσκεψη προφίλ. (Αποτέλεσμα ελέγχου → βλέπε πιο κάτω· πάτα Αντιγραφή dump)");
-            } else {
-                performGlobalAction(GLOBAL_ACTION_BACK);
-                exitToFeed(tries + 1, done);
-            }
-        });
-    }
-
-    /** Μπαίνει στο προφίλ του δημιουργού του βίντεο, γρήγορα like, σχόλιο στο 4ο, και γυρνάει πίσω. */
+    /** Μπαίνει στο προφίλ του δημιουργού του βίντεο, γρήγορα like σε 4 βίντεο, και γυρνάει πίσω. */
     private void visitProfile(final Runnable done) {
         AccessibilityNodeInfo root = tiktokRoot();
         if (root == null) { post(3000, done); return; }
@@ -712,7 +546,7 @@ public class BotService extends AccessibilityService {
         homeSig = barLabels();
         trace.setLength(0);
         snap("αρχική πριν την επίσκεψη (υπογραφή: " + homeSig + ")");
-        final int likes = 4; // ακριβώς 4 βίντεο: 3 like + σχόλιο στο 4ο
+        final int likes = 4; // ακριβώς 4 βίντεο, like σε όλα
         status = "Επίσκεψη στο προφίλ του δημιουργού";
         List<Step> st = new ArrayList<>();
         st.add(new Step(600, () -> tapAt(fx, fy)));
@@ -748,11 +582,8 @@ public class BotService extends AccessibilityService {
                     performGlobalAction(GLOBAL_ACTION_BACK);
                     return;
                 }
-                if (idx == 4) postComment(); else likeInProfile();
+                likeInProfile();
             }));
-            if (idx == 4) {
-                st.add(new Step(5200, () -> { })); // χρόνος για να στείλει και να κλείσει το σχόλιο
-            }
             if (i < likes) st.add(new Step(700 + rnd.nextInt(300), () -> swipeNextVideo(null)));
         }
         runSeq(st, 0, () -> exitToFeed(0, done));

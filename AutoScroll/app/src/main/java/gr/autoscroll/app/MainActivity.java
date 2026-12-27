@@ -23,7 +23,7 @@ import java.util.Map;
 
 public class MainActivity extends Activity {
 
-    private static final String[] NUMERIC = {"like_pct", "cap_like", "cap_follow", "cap_unfollow", "fgap_min", "fgap_max", "visit_min", "visit_max", "visit_likes", "cap_comment"};
+    private static final String[] NUMERIC = {"like_pct", "cap_like", "cap_follow", "cap_unfollow", "fgap_min", "fgap_max", "visit_min", "visit_max"};
 
     private final Handler h = new Handler(Looper.getMainLooper());
     private final Map<String, EditText> fields = new LinkedHashMap<>();
@@ -160,13 +160,9 @@ public class MainActivity extends Activity {
                 + "Βάλε 0 στο «έως» για να μην κάνει καθόλου follow.", 12, false);
         field(root, "Follow κάθε τόσα βίντεο: από", "fgap_min", "3", true);
         field(root, "Follow κάθε τόσα βίντεο: έως (0 = όχι follow)", "fgap_max", "10", true);
-        text(root, "Επίσκεψη σε προφίλ: κάθε τόσα βίντεο μπαίνει στο προφίλ του δημιουργού, βάζει γρήγορα like σε μερικά βίντεο, "
-                + "στο 4ο γράφει το μήνυμά σου, και γυρνάει πίσω. Βάλε 0 στο «έως» για να μην το κάνει.", 12, false);
+        text(root, "Επίσκεψη σε προφίλ: κάθε τόσα βίντεο μπαίνει στο προφίλ του δημιουργού, βάζει γρήγορα like σε 4 βίντεο και γυρνάει πίσω. Βάλε 0 στο «έως» για να μην το κάνει.", 12, false);
         field(root, "Επίσκεψη προφίλ κάθε τόσα βίντεο: από", "visit_min", "10", true);
         field(root, "Επίσκεψη προφίλ κάθε τόσα βίντεο: έως (0 = όχι επισκέψεις)", "visit_max", "15", true);
-        field(root, "Πόσα like σε κάθε προφίλ (5-6)", "visit_likes", "5", true);
-        field(root, "Μήνυμα (σχόλιο) στο 4ο βίντεο. Άδειο = χωρίς σχόλιο. Αν βάλεις πολλά, χώρισέ τα με |", "comment_text", "\uD83D\uDC51", false);
-        field(root, "Μέγιστα σχόλια ανά ημέρα", "cap_comment", String.valueOf(Limits.defaultDay("comment")), true);
 
         text(root, "Βήμα 3 — λειτουργίες", 16, true);
         button(root, "Like & scroll (άνοιξε βίντεο στο TikTok)", v -> startMode(BotService.Mode.LIKE_SCROLL));
