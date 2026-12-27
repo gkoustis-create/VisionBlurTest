@@ -511,6 +511,27 @@ public class BotService extends AccessibilityService {
         for (int i = 0; i < n.getChildCount(); i++) collectThumbs(n.getChild(i), out, depth + 1);
     }
 
+    private Rect firstGridCount(AccessibilityNodeInfo root) {
+        List<Rect> out = new ArrayList<>();
+        countWalk(root, out, 0);
+        Rect best = null;
+        for (Rect r : out) {
+            if (best == null || r.top < best.top - 20 || (Math.abs(r.top - best.top) <= 20 && r.left < best.left)) best = r;
+        }
+        return best;
+    }
+
+    private void countWalk(AccessibilityNodeInfo n, List<Rect> out, int depth) {
+        if (n == null || depth > 45) return;
+        CharSequence t = n.getText();
+        if (t != null && n.isVisibleToUser() && t.toString().trim().matches("[0-9][0-9.,]*[KkMm]?")) {
+            Rect r = new Rect();
+            n.getBoundsInScreen(r);
+            if (r.centerY() > screenH() * 0.5f && r.centerY() < screenH() * 0.9f) out.add(r);
+        }
+        for (int i = 0; i < n.getChildCount(); i++) countWalk(n.getChild(i), out, depth + 1);
+    }
+
     private void likeInProfile() {
         if (Limits.dayAllowed(this, "like") && Limits.hourAllowed(this, "like")) {
             tapTwice();
@@ -592,13 +613,20 @@ public class BotService extends AccessibilityService {
     /** Πατάει «πίσω» μέχρι να δει ότι γύρισε στην αρχική ροή· αν δεν τα καταφέρει, σταματά αντί να κατεβαίνει μέσα στον λογαριασμό. */
     private void exitToFeed(final int tries, final Runnable done) {
         post(tries == 0 ? 900 : 1200, () -> {
-            if (tiktokRoot() == null) { done.run(); return; }
             snap("έξοδος, προσπάθεια " + tries);
+            if (tiktokRoot() == null) { // στιγμιαία δεν φαίνεται οθόνη: περίμενε και ξαναδές, μην θεωρήσεις ότι τελείωσε
+                if (tries >= 6) {
+                    stop("Σταμάτησα: το TikTok δεν απαντά μετά την επίσκεψη προφίλ.");
+                } else {
+                    exitToFeed(tries + 1, done);
+                }
+                return;
+            }
             boolean home = homeSig.size() >= 2 ? isHomeFeed() : tries >= 2; // χωρίς υπογραφή: 2 «πίσω» όπως πριν
             if (home) {
                 status = "Γύρισα στη ροή · " + Limits.summary(this);
                 done.run();
-            } else if (tries >= 3) {
+            } else if (tries >= 5) {
                 lastResult = "Σταμάτησα στην έξοδο από προφίλ. Υπογραφή αρχικής: " + homeSig + " · τώρα βλέπω: " + barLabels();
                 stop("Σταμάτησα: δεν κατάφερα να γυρίσω στην αρχική ροή μετά την επίσκεψη προφίλ. (Αποτέλεσμα ελέγχου → βλέπε πιο κάτω· πάτα Αντιγραφή dump)");
             } else {
@@ -649,16 +677,13 @@ public class BotService extends AccessibilityService {
         }));
         st.add(new Step(600, () -> {
             AccessibilityNodeInfo r2 = tiktokRoot();
-            List<Rect> th = new ArrayList<>();
-            if (r2 != null) collectThumbs(r2, th, 0);
-            if (!th.isEmpty()) {
-                Rect best = th.get(0);
-                for (Rect x : th) if (x.top < best.top - 20 || (Math.abs(x.top - best.top) <= 20 && x.left < best.left)) best = x;
-                snap("προφίλ: θα πατήσω το πρώτο βίντεο");
-                tapAt(best.centerX(), best.centerY());
+            Rect cnt = r2 == null ? null : firstGridCount(r2);
+            if (cnt != null) {
+                snap("προφίλ: πατάω πάνω από τον πρώτο αριθμό προβολών " + cnt.toShortString());
+                tapAt(cnt.centerX(), Math.max(screenH() * 0.5f, cnt.top - 200));
             } else {
-                snap("προφίλ: ΔΕΝ βρήκα εικόνες, πατάω εκτίμηση");
-                tapAt(screenW() * 0.17f, screenH() * 0.74f); // πρώτο βίντεο του προφίλ (εκτίμηση)
+                snap("προφίλ: ΔΕΝ βρήκα αριθμούς προβολών, πατάω εκτίμηση");
+                tapAt(screenW() * 0.17f, screenH() * 0.58f);
             }
         }));
         for (int i = 1; i <= likes; i++) {
@@ -671,6 +696,7 @@ public class BotService extends AccessibilityService {
                     performGlobalAction(GLOBAL_ACTION_BACK);
                     return;
                 }
+                if (idx == 1) snap("άνοιξε το πρώτο βίντεο του προφίλ");
                 likeInProfile();
             }));
             if (i < likes) st.add(new Step(700 + rnd.nextInt(300), () -> swipeNextVideo(null)));
