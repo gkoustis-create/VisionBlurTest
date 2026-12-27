@@ -551,6 +551,7 @@ public class BotService extends AccessibilityService {
         AccessibilityNodeInfo cb = findRight(root, new String[]{"comment", "σχόλι"}, 0);
         if (cb == null || !clickNode(cb)) { status = "Δεν βρήκα το κουμπί σχολίων (κάνε Dump οθόνης σε βίντεο)"; return; }
         post(1800, () -> {
+            snap("μετά το πάτημα στα σχόλια");
             AccessibilityNodeInfo r2 = tiktokRoot();
             AccessibilityNodeInfo ed = r2 == null ? null : findEditable(r2, 0);
             if (ed == null) { status = "Δεν βρήκα το πεδίο σχολίου"; performGlobalAction(GLOBAL_ACTION_BACK); return; }
@@ -559,6 +560,7 @@ public class BotService extends AccessibilityService {
             args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, msg);
             ed.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args);
             post(900, () -> {
+                snap("μετά το γράψιμο του σχολίου");
                 AccessibilityNodeInfo r3 = tiktokRoot();
                 AccessibilityNodeInfo send = r3 == null ? null : findAnyLabel(r3,
                         new String[]{"post", "send", "post comment", "publish", "δημοσίευση", "αποστολή", "υποβολή", "αποστολή σχολίου"}, 0);
@@ -583,6 +585,7 @@ public class BotService extends AccessibilityService {
                     status = "Έγραψα το σχόλιο αλλά δεν βρήκα το κουμπί αποστολής";
                 }
                 post(1500, () -> {
+                    snap("μετά την αποστολή (ok=" + Limits.doneToday(this, "comment") + " σχόλια σήμερα)");
                     performGlobalAction(GLOBAL_ACTION_BACK); // κλείνει το πληκτρολόγιο ή το φύλλο σχολίων
                     post(900, () -> {
                         AccessibilityNodeInfo r4 = tiktokRoot();
@@ -593,30 +596,83 @@ public class BotService extends AccessibilityService {
         });
     }
 
-    private boolean isHomeNode(AccessibilityNodeInfo n, int depth) {
-        if (n == null || depth > 45) return false;
-        String l = labelOf(n);
-        if (l != null && n.isVisibleToUser()) {
-            Rect r = new Rect();
-            n.getBoundsInScreen(r);
-            if (r.centerY() > screenH() * 0.88f && (l.equals("home") || l.equals("αρχική") || l.equals("αρχικη"))) return true;
-            if (r.centerY() < screenH() * 0.14f && (l.equals("for you") || l.equals("για εσάς") || l.equals("following")
-                    || l.equals("ακολουθείτε") || l.equals("friends") || l.equals("φίλοι"))) return true;
-        }
-        for (int i = 0; i < n.getChildCount(); i++) if (isHomeNode(n.getChild(i), depth + 1)) return true;
-        return false;
+    // Υπογραφή της αρχικής: οι ετικέτες της πάνω και κάτω μπάρας (μαθαίνεται πριν την επίσκεψη, δεν μαντεύουμε ονόματα)
+    private Set<String> barLabels() {
+        Set<String> out = new HashSet<>();
+        AccessibilityNodeInfo r = tiktokRoot();
+        if (r != null) barWalk(r, out, 0);
+        return out;
     }
 
+    private void barWalk(AccessibilityNodeInfo n, Set<String> out, int depth) {
+        if (n == null || depth > 45) return;
+        String l = labelOf(n);
+        if (l != null && l.length() <= 24 && n.isVisibleToUser()) {
+            Rect r = new Rect();
+            n.getBoundsInScreen(r);
+            if (r.centerY() > screenH() * 0.92f || r.centerY() < screenH() * 0.10f) out.add(l);
+        }
+        for (int i = 0; i < n.getChildCount(); i++) barWalk(n.getChild(i), out, depth + 1);
+    }
+
+    private Set<String> homeSig = new HashSet<>();
+
     private boolean isHomeFeed() {
-        AccessibilityNodeInfo r = tiktokRoot();
-        return r != null && (isHomeNode(r, 0) || findFeedFollow(r, 0) != null);
+        if (tiktokRoot() == null) return false;
+        if (homeSig.size() < 2) return false;
+        Set<String> cur = barLabels();
+        int same = 0;
+        for (String l : homeSig) if (cur.contains(l)) same++;
+        return same >= Math.max(2, (homeSig.size() * 7) / 10);
+    }
+
+    private final StringBuilder trace = new StringBuilder();
+
+    /** Καταγράφει τι φαίνεται στην οθόνη (ετικέτες + θέση), για να βλέπω τι πήγε στραβά. */
+    private void snap(String tag) {
+        try {
+            StringBuilder sb = new StringBuilder("\n=== ").append(tag).append(" ===\n");
+            AccessibilityNodeInfo r = getRootInActiveWindow();
+            if (r == null) sb.append("(καμία οθόνη)\n");
+            else {
+                sb.append("package=").append(r.getPackageName()).append('\n');
+                snapWalk(r, sb, 0, new int[]{0});
+            }
+            trace.append(sb);
+            if (trace.length() > 60000) trace.delete(0, trace.length() - 60000);
+            lastDump = trace.toString();
+            saveFile("trace.txt", lastDump);
+        } catch (Throwable ignored) { }
+    }
+
+    private void snapWalk(AccessibilityNodeInfo n, StringBuilder sb, int depth, int[] cnt) {
+        if (n == null || depth > 45 || cnt[0] > 90) return;
+        if (n.isVisibleToUser()) {
+            String t = n.getText() == null ? "" : n.getText().toString();
+            String d = n.getContentDescription() == null ? "" : n.getContentDescription().toString();
+            if (t.length() > 40) t = t.substring(0, 40);
+            if (d.length() > 40) d = d.substring(0, 40);
+            if (!t.isEmpty() || !d.isEmpty() || n.isEditable()) {
+                Rect r = new Rect();
+                n.getBoundsInScreen(r);
+                String cls = n.getClassName() == null ? "?" : n.getClassName().toString();
+                cls = cls.substring(cls.lastIndexOf('.') + 1);
+                sb.append(cls).append(n.isClickable() ? " CLICK" : "").append(n.isEditable() ? " EDIT" : "")
+                        .append(t.isEmpty() ? "" : " t=\"" + t + "\"").append(d.isEmpty() ? "" : " d=\"" + d + "\"")
+                        .append(" [").append(r.left).append(',').append(r.top).append(',').append(r.right).append(',').append(r.bottom).append("]\n");
+                cnt[0]++;
+            }
+        }
+        for (int i = 0; i < n.getChildCount(); i++) snapWalk(n.getChild(i), sb, depth + 1, cnt);
     }
 
     /** Πατάει «πίσω» μέχρι να δει ότι γύρισε στην αρχική ροή· αν δεν τα καταφέρει, σταματά αντί να κατεβαίνει μέσα στον λογαριασμό. */
     private void exitToFeed(final int tries, final Runnable done) {
         post(tries == 0 ? 900 : 1200, () -> {
             if (tiktokRoot() == null) { done.run(); return; }
-            if (isHomeFeed()) {
+            snap("έξοδος, προσπάθεια " + tries);
+            boolean home = homeSig.size() >= 2 ? isHomeFeed() : tries >= 2; // χωρίς υπογραφή: 2 «πίσω» όπως πριν
+            if (home) {
                 status = "Γύρισα στη ροή · " + Limits.summary(this);
                 done.run();
             } else if (tries >= 3) {
@@ -652,11 +708,15 @@ public class BotService extends AccessibilityService {
         }
         final float fx = tx, fy = ty;
         visitAbort = false;
+        homeSig = barLabels();
+        trace.setLength(0);
+        snap("αρχική πριν την επίσκεψη (υπογραφή: " + homeSig + ")");
         final int likes = 4; // ακριβώς 4 βίντεο: 3 like + σχόλιο στο 4ο
         status = "Επίσκεψη στο προφίλ του δημιουργού";
         List<Step> st = new ArrayList<>();
         st.add(new Step(600, () -> tapAt(fx, fy)));
         st.add(new Step(1500, () -> {
+            snap("μετά το πάτημα στη φωτογραφία δημιουργού");
             if (isLive()) { // μπήκαμε σε live: πίσω και τέλος επίσκεψης
                 visitAbort = true;
                 status = "Ήταν live, βγαίνω";
@@ -670,8 +730,10 @@ public class BotService extends AccessibilityService {
             if (!th.isEmpty()) {
                 Rect best = th.get(0);
                 for (Rect x : th) if (x.top < best.top - 20 || (Math.abs(x.top - best.top) <= 20 && x.left < best.left)) best = x;
+                snap("προφίλ: θα πατήσω το πρώτο βίντεο");
                 tapAt(best.centerX(), best.centerY());
             } else {
+                snap("προφίλ: ΔΕΝ βρήκα εικόνες, πατάω εκτίμηση");
                 tapAt(screenW() * 0.17f, screenH() * 0.74f); // πρώτο βίντεο του προφίλ (εκτίμηση)
             }
         }));
