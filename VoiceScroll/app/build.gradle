@@ -14,6 +14,7 @@ android {
         versionCode 1 + run
         versionName "1.${run}"
         buildConfigField 'String', 'CI_TARGET', System.getenv('CI_EMULATOR') ? '"gr.gkoustis.faketok"' : '""'
+        manifestPlaceholders = [tiktokAlt: System.getenv('CI_EMULATOR') ? 'gr.gkoustis.faketok' : 'com.ss.android.ugc.trill']
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         ndk {
             // x86_64 μόνο για τη δοκιμή σε εικονικό κινητό στο GitHub
