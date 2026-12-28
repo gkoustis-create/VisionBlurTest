@@ -1,0 +1,69 @@
+name: Build VoiceScroll APK
+
+on:
+  push:
+    branches: [voicescroll]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '9.3.0' }
+      - run: ./VoiceScroll/fetch-deps.sh
+      - name: Build APK
+        working-directory: VoiceScroll
+        run: |
+          gradle :app:assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../VoiceScroll-${{ github.run_number }}.apk
+          ls -la ../*.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: apk, path: 'VoiceScroll-*.apk' }
+
+  test:
+    runs-on: ubuntu-latest
+    env: { CI_EMULATOR: '1' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '9.3.0' }
+      - run: ./VoiceScroll/fetch-deps.sh
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 31
+          arch: x86_64
+          target: default
+          disable-animations: true
+          working-directory: VoiceScroll
+          script: bash ci-test.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: screens, path: VoiceScroll/screens }
+
+  release:
+    needs: [build, test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: apk }
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: voicescroll-${{ github.run_number }}
+          name: VoiceScroll — έκδοση ${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          body: Κατέβασε το VoiceScroll-${{ github.run_number }}.apk από τα Assets και άνοιξέ το στο κινητό.
+          files: VoiceScroll-*.apk

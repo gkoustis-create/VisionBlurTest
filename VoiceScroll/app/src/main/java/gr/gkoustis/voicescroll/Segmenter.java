@@ -1,0 +1,90 @@
+package gr.gkoustis.voicescroll;
+
+import java.util.Arrays;
+
+/**
+ * Βρίσκει σύντομες, μεμονωμένες λέξεις που ξεχωρίζουν σε ένταση από ό,τι παίζει γύρω (π.χ. το βίντεο).
+ * Κοιτάζει κορυφές έντασης: πριν και μετά από τη λέξη ο ήχος πρέπει να πέφτει αισθητά.
+ */
+public class Segmenter {
+    public static final int RATE = 16000;
+    public static final int FRAME = 320;          // 20 ms
+    static final int H = 220;                     // 4,4 δευτ. ιστορικό
+    static final int END = 13;                    // 260 ms πτώση μετά
+    static final int BEFORE = 8;                  // 160 ms πτώση πριν
+    static final int MIN = 5, MAX = 60;           // 0,1 - 1,2 δευτ.
+
+    public volatile float ratio = 2.0f;           // πόσο πιο δυνατά από το περιβάλλον
+    public volatile float drop = 0.35f;           // πόσο πέφτει ο ήχος γύρω από τη λέξη
+    public volatile float minLevel = 0.008f;
+
+    private final float[] rms = new float[H];
+    private final float[] ring = new float[FRAME * H];
+    private long t = 0;                           // αριθμός καρέ
+    private long lastEnd = -1;
+    private float level = 0;
+
+    private float loud = 100f;
+
+    public float level() { return level; }
+
+    /** Πόσες φορές πιο δυνατή από το περιβάλλον ήταν η τελευταία λέξη. */
+    public float loudness() { return loud; }
+
+    private float at(long i) { return i < 0 ? 0f : rms[(int) (i % H)]; }
+
+    /** Δίνεις ακριβώς 320 δείγματα. Επιστρέφει τη λέξη μόλις τελειώσει, αλλιώς null. */
+    public float[] push(float[] f) {
+        double e = 0;
+        int base = (int) (t % H) * FRAME;
+        for (int i = 0; i < FRAME; i++) { e += f[i] * f[i]; ring[base + i] = f[i]; }
+        level = (float) Math.sqrt(e / FRAME);
+        rms[(int) (t % H)] = level;
+        long now = t++;
+
+        long end = now - END;                     // τελευταίο καρέ της λέξης
+        if (end < MIN) return null;
+        // κορυφή στα τελευταία MAX καρέ πριν από την πτώση
+        long pk = end; float p = 0;
+        for (long i = end; i > end - MAX && i > lastEnd && i >= 0; i--) if (at(i) > p) { p = at(i); pk = i; }
+        if (p < minLevel) return null;
+        float low = p * drop;
+        if (at(end) < low) return null;           // η λέξη πρέπει να τελειώνει ακριβώς εδώ
+        for (long i = end + 1; i <= now; i++) if (at(i) >= low) return null;
+        // αρχή
+        long start = pk; int run = 0; long i = pk;
+        for (; i >= 0 && pk - i <= MAX + BEFORE; i--) {
+            if (at(i) < low) { if (++run >= BEFORE) break; } else { run = 0; start = i; }
+        }
+        if (run < BEFORE && i >= 0) return null;  // συνεχόμενη ομιλία
+        int len = (int) (end - start + 1);
+        if (len < MIN || len > MAX) return null;
+        // περιβάλλον πριν από τη λέξη
+        float q = 100f;
+        int n = (int) Math.min(100, start);
+        if (n > 10) {
+            float[] s = new float[n];
+            for (int k = 0; k < n; k++) s[k] = at(start - 1 - k);
+            Arrays.sort(s);
+            float around = s[(int) (n * 0.7f)];
+            if (p < ratio * around) return null;
+            q = p / Math.max(around, 1e-5f);
+        }
+        loud = q;
+        lastEnd = end;
+        return cut(Math.max(0, start - 9), Math.min(now, end + 7));
+    }
+
+    private float[] cut(long a, long b) {
+        float[] o = new float[(int) (b - a + 1) * FRAME];
+        float max = 1e-4f;
+        int k = 0;
+        for (long i = a; i <= b; i++) {
+            int base = (int) (i % H) * FRAME;
+            for (int j = 0; j < FRAME; j++) { float v = ring[base + j]; o[k++] = v; max = Math.max(max, Math.abs(v)); }
+        }
+        float g = 0.4f / max;
+        for (int j = 0; j < o.length; j++) o[j] *= g;
+        return o;
+    }
+}

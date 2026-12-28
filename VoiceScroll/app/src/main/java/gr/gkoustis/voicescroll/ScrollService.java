@@ -1,0 +1,157 @@
+package gr.gkoustis.voicescroll;
+
+import android.accessibilityservice.AccessibilityService;
+import android.accessibilityservice.GestureDescription;
+import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.Path;
+import android.graphics.PixelFormat;
+import android.graphics.Point;
+import android.graphics.Rect;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
+import android.view.WindowManager;
+import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.widget.TextView;
+
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Random;
+import java.util.Set;
+
+/** Κλειδωμένο σε τρεις κινήσεις: επόμενο βίντεο, στάση, ένα like. Μόνο μέσα στο TikTok. */
+public class ScrollService extends AccessibilityService {
+    static volatile ScrollService instance;
+    private static final Set<String> TIKTOK = new HashSet<>(Arrays.asList("com.zhiliaoapp.musically", "com.ss.android.ugc.trill"));
+
+    private final Handler h = new Handler(Looper.getMainLooper());
+    private final Random rnd = new Random();
+    private boolean scrolling = false;
+    private TextView pill;
+    private final Runnable next = new Runnable() {
+        @Override public void run() {
+            if (!scrolling) return;
+            if (inTikTok()) swipeNext();
+            schedule();
+        }
+    };
+
+    @Override protected void onServiceConnected() { instance = this; }
+    @Override public void onAccessibilityEvent(AccessibilityEvent e) { }
+    @Override public void onInterrupt() { halt(); }
+    @Override public boolean onUnbind(Intent i) { halt(); hidePill(); instance = null; return super.onUnbind(i); }
+
+    /** Καλείται από οποιοδήποτε νήμα. */
+    void command(final Commands.Cmd c) {
+        h.post(() -> {
+            if (c == Commands.Cmd.STOP) { halt(); say("⏸  STOP"); return; }
+            if (!inTikTok()) { say("Άνοιξε το TikTok"); return; }
+            if (c == Commands.Cmd.SCROLL) {
+                scrolling = true;
+                say("▼  SCROLL");
+                swipeNext();
+                schedule();
+            } else if (c == Commands.Cmd.LIKE) {
+                // Σε live το διπλό πάτημα θα έμπαινε μέσα στη μετάδοση
+                if (isLive(getRootInActiveWindow(), 0)) { say("Είναι live – χωρίς like"); return; }
+                doubleTap();
+                say("♥  LIKE");
+            }
+        });
+    }
+
+    void halt() { scrolling = false; h.removeCallbacks(next); }
+
+    private void schedule() {
+        h.removeCallbacks(next);
+        h.postDelayed(next, Store.seconds(this) * 1000L);
+    }
+
+    private boolean inTikTok() {
+        AccessibilityNodeInfo r = getRootInActiveWindow();
+        return r != null && r.getPackageName() != null && TIKTOK.contains(r.getPackageName().toString());
+    }
+
+    private Point size() {
+        Point p = new Point();
+        ((WindowManager) getSystemService(WINDOW_SERVICE)).getDefaultDisplay().getRealSize(p);
+        return p;
+    }
+
+    private void swipeNext() {
+        Point s = size();
+        float x = s.x * (0.42f + rnd.nextFloat() * 0.16f);
+        Path p = new Path();
+        p.moveTo(x, s.y * 0.74f);
+        p.lineTo(x, s.y * 0.30f);
+        dispatchGesture(new GestureDescription.Builder()
+                .addStroke(new GestureDescription.StrokeDescription(p, 0, 260)).build(), null, null);
+    }
+
+    private void doubleTap() {
+        Point s = size();
+        float x = s.x / 2f, y = s.y * 0.45f;
+        Path a = new Path(); a.moveTo(x, y);
+        Path b = new Path(); b.moveTo(x + 2, y + 2);
+        dispatchGesture(new GestureDescription.Builder()
+                .addStroke(new GestureDescription.StrokeDescription(a, 0, 40))
+                .addStroke(new GestureDescription.StrokeDescription(b, 130, 40)).build(), null, null);
+    }
+
+    private boolean isLive(AccessibilityNodeInfo n, int depth) {
+        if (n == null || depth > 45) return false;
+        CharSequence t = n.getText();
+        if (t == null || t.length() == 0) t = n.getContentDescription();
+        if (t != null && t.length() <= 22 && n.isVisibleToUser()) {
+            String l = t.toString().toLowerCase(Locale.ROOT);
+            if (l.contains("live") || l.contains("ζωντανά") || l.contains("ζωντανή")) {
+                Rect r = new Rect();
+                n.getBoundsInScreen(r);
+                if (r.centerY() > size().y * 0.12f) return true;
+            }
+        }
+        for (int i = 0; i < n.getChildCount(); i++) if (isLive(n.getChild(i), depth + 1)) return true;
+        return false;
+    }
+
+    // --- μικρή ένδειξη πάνω στην οθόνη· δεν πιάνει ποτέ αγγίγματα
+
+    void say(final String text) {
+        h.post(() -> {
+            try {
+                if (pill == null) {
+                    pill = new TextView(this);
+                    pill.setTextColor(Color.WHITE);
+                    pill.setTextSize(15);
+                    pill.setPadding(34, 16, 34, 16);
+                    GradientDrawable bg = new GradientDrawable();
+                    bg.setColor(0xCC111111);
+                    bg.setCornerRadius(60);
+                    pill.setBackground(bg);
+                    WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                            WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+                            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+                            PixelFormat.TRANSLUCENT);
+                    lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+                    lp.y = 230;
+                    ((WindowManager) getSystemService(WINDOW_SERVICE)).addView(pill, lp);
+                }
+                pill.setText(text);
+            } catch (Throwable ignored) { }
+        });
+    }
+
+    void hidePill() {
+        h.post(() -> {
+            if (pill != null) {
+                try { ((WindowManager) getSystemService(WINDOW_SERVICE)).removeView(pill); } catch (Throwable ignored) { }
+                pill = null;
+            }
+        });
+    }
+}

@@ -1,0 +1,4 @@
+app/libs/*.aar
+app/src/main/assets/*
+build/
+.gradle/

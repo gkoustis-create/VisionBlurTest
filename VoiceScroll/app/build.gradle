@@ -1,0 +1,52 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'gr.gkoustis.voicescroll'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'gr.gkoustis.voicescroll'
+        minSdk 24
+        targetSdk 35
+        def run = (System.getenv('GITHUB_RUN_NUMBER') ?: '0').toInteger()
+        versionCode 1 + run
+        versionName "1.${run}"
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+        ndk {
+            // x86_64 μόνο για τη δοκιμή σε εικονικό κινητό στο GitHub
+            abiFilters(*(System.getenv('CI_EMULATOR') ? ['x86_64'] : ['arm64-v8a', 'armeabi-v7a']))
+        }
+    }
+    androidResources { noCompress 'onnx' }
+    packaging {
+        jniLibs {
+            useLegacyPackaging true
+            excludes += ['**/libsherpa-onnx-c-api.so', '**/libsherpa-onnx-cxx-api.so']
+        }
+    }
+    signingConfigs {
+        test {
+            storeFile file('test.keystore')
+            storePassword 'autoscroll'
+            keyAlias 'asc'
+            keyPassword 'autoscroll'
+        }
+    }
+    buildTypes {
+        debug { signingConfig signingConfigs.test }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation files('libs/sherpa-onnx.aar')
+    implementation 'org.jetbrains.kotlin:kotlin-stdlib:2.0.21'
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'androidx.test:core:1.6.1'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+}

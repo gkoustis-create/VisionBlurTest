@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="service_description">Εκτελεί μόνο τρεις φωνητικές εντολές μέσα στο TikTok: scroll (επόμενο βίντεο), stop (στάση) και like (διπλό πάτημα στο βίντεο). Δεν κάνει τίποτα άλλο.</string>
+</resources>
