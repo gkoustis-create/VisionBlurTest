@@ -19,20 +19,15 @@ adb shell settings put secure accessibility_enabled 1
 sleep 3; adb shell am force-stop $A
 adb shell settings put secure enabled_accessibility_services $A/$A.ScrollService; sleep 2
 adb shell am start -W -n $A/.MainActivity; sleep 4; shot 4-main
-adb shell uiautomator dump /sdcard/u.xml; adb pull /sdcard/u.xml screens/u.xml
-XY=$(python3 - <<'P'
-import re
-s=open('screens/u.xml',encoding='utf8').read();print([x for x in re.findall(r'text="([^"]+)"',s)],file=__import__("sys").stderr);m=re.search(r'text="Ξεκίνα[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',s)
-a=list(map(int,m.groups()));print((a[0]+a[2])//2,(a[1]+a[3])//2)
-P
-)
+XY='160 180' # το κουμπί «Ξεκίνα» στην οθόνη 320x640 του εικονικού κινητού
 adb shell input tap $XY; sleep 5; shot 5-listening
+adb shell am start -W -n $A/.MainActivity; sleep 3; adb shell input swipe 160 500 160 100; sleep 2; shot 6-bottom
 adb shell dumpsys activity services $A | grep -E "isForeground|ServiceRecord" | tee screens/services.txt
 adb logcat -d | grep -E "VS_TEST|FATAL EXCEPTION|AndroidRuntime|$A" | tail -80 | tee screens/log.txt
 python3 - <<'P'
 # Οι οθόνες και ως κείμενο στο log
 import subprocess,base64,glob
-subprocess.run('convert screens/*.png -resize 25% +append -quality 60 all.jpg',shell=True)
+subprocess.run('convert screens/*.png -resize 100% +append -quality 60 all.jpg',shell=True)
 b=base64.b64encode(open('all.jpg','rb').read()).decode()
 for i in range(0,len(b),3000): print('IMG:'+b[i:i+3000])
 P
