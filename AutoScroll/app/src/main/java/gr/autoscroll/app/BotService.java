@@ -27,7 +27,7 @@ import java.util.Set;
 
 public class BotService extends AccessibilityService {
 
-    public enum Mode { IDLE, LIKE_SCROLL, SCAN, UNFOLLOW, FOLLOW }
+    public enum Mode { IDLE, LIKE_SCROLL, SCAN, UNFOLLOW, FOLLOW, SEARCH }
 
     public static volatile BotService instance;
     public static volatile String status = "Η υπηρεσία δεν είναι ενεργή";
@@ -115,6 +115,7 @@ public class BotService extends AccessibilityService {
             case SCAN: status = "Έλεγχος λίστας ξεκίνησε"; post(500, this::scanTick); break;
             case UNFOLLOW: status = "Unfollow ξεκίνησε"; post(500, this::unfollowTick); break;
             case FOLLOW: status = "Follow ξεκίνησε"; post(500, this::followTick); break;
+            case SEARCH: status = "Αναζήτηση ξεκίνησε"; qIdx = 0; qFollowed = 0; noRows = 0; post(500, this::searchStartQuery); break;
             default: break;
         }
     }
@@ -872,6 +873,96 @@ public class BotService extends AccessibilityService {
         listActionTick("unfollow", "lbl_following", DEF_FOLLOWING, true, this::unfollowTick);
     }
 
+    // ---------------------------------------------------------------- Αναζήτηση + follow
+
+    private int qIdx = 0;
+    private int qFollowed = 0;
+    private int noRows = 0;
+
+    private List<String> queries() {
+        List<String> out = new ArrayList<>();
+        String s = Limits.getStr(this, "search_queries", "");
+        if (s == null) return out;
+        for (String p : s.split("\\r?\\n")) {
+            String t = p.trim();
+            if (!t.isEmpty()) out.add(t);
+        }
+        return out;
+    }
+
+    private void searchNextQuery() {
+        qIdx++;
+        qFollowed = 0;
+        idleRounds = 0;
+        post(2500, this::searchStartQuery);
+    }
+
+    private AccessibilityNodeInfo findSubmit(AccessibilityNodeInfo n, int depth) {
+        if (n == null || depth > 45) return null;
+        String l = labelOf(n);
+        if (l != null && n.isVisibleToUser() && !n.isEditable() && (l.equals("search") || l.equals("αναζήτηση"))) {
+            Rect r = new Rect();
+            n.getBoundsInScreen(r);
+            if (r.centerX() > screenW() * 0.5f && r.centerY() < screenH() * 0.25f) return n;
+        }
+        for (int i = 0; i < n.getChildCount(); i++) {
+            AccessibilityNodeInfo r = findSubmit(n.getChild(i), depth + 1);
+            if (r != null) return r;
+        }
+        return null;
+    }
+
+    private void searchStartQuery() {
+        final List<String> qs = queries();
+        if (qs.isEmpty()) { finish("Δεν έγραψες λέξεις αναζήτησης (βάλε μία ανά γραμμή)."); return; }
+        if (qIdx >= qs.size()) { finish("Τέλος αναζητήσεων. Έγιναν " + doneThisRun + " follow."); return; }
+        if (!Limits.dayAllowed(this, "follow")) { finish("Έφτασες το ημερήσιο όριο follow. Έγιναν " + doneThisRun + "."); return; }
+        if (tiktokRoot() == null) { status = "Άνοιξε το TikTok (περιμένω)"; post(3000, this::searchStartQuery); return; }
+        final String q = qs.get(qIdx);
+        status = "Αναζήτηση " + (qIdx + 1) + "/" + qs.size() + ": «" + q + "»";
+        if (qIdx == 0) { trace.setLength(0); }
+        List<Step> st = new ArrayList<>();
+        st.add(new Step(400, () -> {
+            AccessibilityNodeInfo r = tiktokRoot();
+            if (r != null && findEditable(r, 0) == null) {
+                AccessibilityNodeInfo s = findAnyLabel(r, new String[]{"search", "αναζήτηση"}, 0);
+                if (s != null) clickNode(s);
+            }
+        }));
+        st.add(new Step(2200, () -> {
+            snap("σελίδα αναζήτησης");
+            AccessibilityNodeInfo r = tiktokRoot();
+            AccessibilityNodeInfo ed = r == null ? null : findEditable(r, 0);
+            if (ed == null) { status = "Δεν βρήκα το πεδίο αναζήτησης (στείλε dump)"; return; }
+            ed.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
+            android.os.Bundle args = new android.os.Bundle();
+            args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, q);
+            ed.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args);
+        }));
+        st.add(new Step(1000, () -> {
+            AccessibilityNodeInfo r = tiktokRoot();
+            AccessibilityNodeInfo sb = r == null ? null : findSubmit(r, 0);
+            boolean ok = sb != null && clickNode(sb);
+            if (!ok && r != null) {
+                AccessibilityNodeInfo ed = findEditable(r, 0);
+                if (ed != null) ed.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId());
+            }
+        }));
+        st.add(new Step(3000, () -> snap("αποτελέσματα αναζήτησης")));
+        st.add(new Step(300, () -> {
+            AccessibilityNodeInfo r = tiktokRoot();
+            AccessibilityNodeInfo tab = r == null ? null : findAnyLabel(r,
+                    new String[]{"users", "accounts", "people", "χρήστες", "λογαριασμοί", "άτομα", "άνθρωποι"}, 0);
+            if (tab != null) clickNode(tab); else status = "Δεν βρήκα την καρτέλα Χρηστών (στείλε dump)";
+        }));
+        st.add(new Step(2500, () -> snap("καρτέλα χρηστών")));
+        runSeq(st, 0, this::searchFollowTick);
+    }
+
+    private void searchFollowTick() {
+        listActionTick("follow", "lbl_follow", DEF_FOLLOW, false, this::searchFollowTick);
+    }
+
     private void followTick() {
         listActionTick("follow", "lbl_follow", DEF_FOLLOW, false, this::followTick);
     }
@@ -912,17 +1003,30 @@ public class BotService extends AccessibilityService {
                 long wait = 25000 + rnd.nextInt(45000);
                 status = (kind.equals("unfollow") ? "Unfollow" : "Follow") + " #" + doneThisRun
                         + " έγινε. Επόμενο σε " + (wait / 1000) + " δευτ. · " + Limits.summary(this);
+                if (mode == Mode.SEARCH) {
+                    qFollowed++;
+                    noRows = 0;
+                    if (qFollowed >= Math.max(1, Limits.getInt(this, "search_per_query", 5))) {
+                        post(wait, this::searchNextQuery);
+                        return;
+                    }
+                }
                 post(wait, again);
             });
         } else {
             idleRounds++;
             useGesture = !useGesture;
-            if (rows.isEmpty() && processed.isEmpty()) {
+            if (mode == Mode.SEARCH && rows.isEmpty()) {
+                noRows++;
+                if (noRows >= 4) { noRows = 0; snap("δεν βρέθηκαν κουμπιά Follow στα αποτελέσματα"); searchNextQuery(); return; }
+            }
+            if (rows.isEmpty() && processed.isEmpty() && mode != Mode.SEARCH) {
                 status = "Δεν βλέπω κατάλληλα κουμπιά. Άνοιξε τη σωστή λίστα.";
                 post(3000, again);
                 return;
             }
             if (idleRounds >= 7) {
+                if (mode == Mode.SEARCH) { searchNextQuery(); return; }
                 finish("Τέλος λίστας. Έγιναν " + doneThisRun + ".");
                 return;
             }

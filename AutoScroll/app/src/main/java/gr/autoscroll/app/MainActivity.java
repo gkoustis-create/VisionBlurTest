@@ -23,7 +23,7 @@ import java.util.Map;
 
 public class MainActivity extends Activity {
 
-    private static final String[] NUMERIC = {"like_pct", "cap_like", "cap_follow", "cap_unfollow", "fgap_min", "fgap_max", "visit_min", "visit_max"};
+    private static final String[] NUMERIC = {"like_pct", "cap_like", "cap_follow", "cap_unfollow", "fgap_min", "fgap_max", "visit_min", "visit_max", "search_per_query"};
 
     private final Handler h = new Handler(Looper.getMainLooper());
     private final Map<String, EditText> fields = new LinkedHashMap<>();
@@ -164,12 +164,19 @@ public class MainActivity extends Activity {
         field(root, "Επίσκεψη προφίλ κάθε τόσα βίντεο: από", "visit_min", "10", true);
         field(root, "Επίσκεψη προφίλ κάθε τόσα βίντεο: έως (0 = όχι επισκέψεις)", "visit_max", "15", true);
 
+        text(root, "Αναζήτηση: γράψε λέξεις ή ονόματα εταιρειών/λογαριασμών, ΜΙΑ ΑΝΑ ΓΡΑΜΜΗ. Το πρόγραμμα τα ψάχνει ένα-ένα στο TikTok, "
+                + "ανοίγει την καρτέλα Χρηστών και κάνει follow στα αποτελέσματα (με τα όρια follow που έχεις βάλει).", 12, false);
+        field(root, "Λέξεις αναζήτησης (μία ανά γραμμή)", "search_queries", "ασημένια κοσμήματα\nsilver jewelry\nχειροποίητα κοσμήματα", false);
+        field(root, "Πόσα follow ανά αναζήτηση πριν περάσει στην επόμενη", "search_per_query", "5", true);
+
         text(root, "Βήμα 3 — λειτουργίες", 16, true);
         button(root, "Like & scroll (άνοιξε βίντεο στο TikTok)", v -> startMode(BotService.Mode.LIKE_SCROLL));
         text(root, "Για τις επόμενες 3: άνοιξε στο TikTok Προφίλ → Following (ή τη λίστα που θέλεις) και μετά πάτα το κουμπί.", 12, false);
         button(root, "Έλεγχος ποιοι δεν σε ακολουθούν πίσω (μόνο διαβάζει)", v -> startMode(BotService.Mode.SCAN));
         button(root, "Unfollow όσων δεν σε ακολουθούν πίσω", v -> startMode(BotService.Mode.UNFOLLOW));
         button(root, "Follow από τη λίστα που βλέπεις", v -> startMode(BotService.Mode.FOLLOW));
+        text(root, "Για την αναζήτηση ξεκίνα από την αρχική του TikTok (βίντεο), όχι από λίστα:", 12, false);
+        button(root, "Αναζήτηση & Follow (από τις λέξεις παραπάνω)", v -> startMode(BotService.Mode.SEARCH));
         Button stop = button(root, "ΣΤΟΠ", v -> {
             BotService s = BotService.instance;
             if (s != null) s.stop("Σταμάτησε");
