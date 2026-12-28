@@ -449,7 +449,12 @@ public class BotService extends AccessibilityService {
     private void runSeq(final List<Step> steps, final int i, final Runnable done) {
         if (i >= steps.size()) { if (done != null) done.run(); return; }
         final Step s = steps.get(i);
-        post(visitAbort ? 200 : s.delay, () -> { if (!visitAbort) s.r.run(); runSeq(steps, i + 1, done); });
+        post(visitAbort ? 200 : s.delay, () -> {
+            if (!visitAbort) {
+                try { s.r.run(); } catch (Throwable t) { snap("ΣΦΑΛΜΑ στο βήμα " + i + ": " + t); }
+            }
+            runSeq(steps, i + 1, done);
+        });
     }
 
     private void tapAt(float x, float y) {
@@ -613,6 +618,31 @@ public class BotService extends AccessibilityService {
     }
 
     /** Πατάει «πίσω» μέχρι να δει ότι γύρισε στην αρχική ροή· αν δεν τα καταφέρει, σταματά αντί να κατεβαίνει μέσα στον λογαριασμό. */
+    /** Πατάει το κουμπί «Back» πάνω αριστερά αν υπάρχει, αλλιώς το γενικό «πίσω». */
+    private void goBack() {
+        try {
+            AccessibilityNodeInfo r = tiktokRoot();
+            AccessibilityNodeInfo bk = r == null ? null : findBackButton(r, 0);
+            if (bk != null && clickNode(bk)) return;
+        } catch (Throwable ignored) { }
+        performGlobalAction(GLOBAL_ACTION_BACK);
+    }
+
+    private AccessibilityNodeInfo findBackButton(AccessibilityNodeInfo n, int depth) {
+        if (n == null || depth > 45) return null;
+        String l = labelOf(n);
+        if (l != null && n.isVisibleToUser() && n.isClickable() && (l.equals("back") || l.equals("πίσω"))) {
+            Rect r = new Rect();
+            n.getBoundsInScreen(r);
+            if (r.centerX() < screenW() * 0.3f && r.centerY() < screenH() * 0.2f) return n;
+        }
+        for (int i = 0; i < n.getChildCount(); i++) {
+            AccessibilityNodeInfo r = findBackButton(n.getChild(i), depth + 1);
+            if (r != null) return r;
+        }
+        return null;
+    }
+
     private void exitToFeed(final int tries, final Runnable done) {
         post(tries == 0 ? 900 : 1200, () -> {
             snap("έξοδος, προσπάθεια " + tries);
@@ -632,7 +662,7 @@ public class BotService extends AccessibilityService {
                 lastResult = "Σταμάτησα στην έξοδο από προφίλ. Υπογραφή αρχικής: " + homeSig + " · τώρα βλέπω: " + barLabels();
                 stop("Σταμάτησα: δεν κατάφερα να γυρίσω στην αρχική ροή μετά την επίσκεψη προφίλ. (Αποτέλεσμα ελέγχου → βλέπε πιο κάτω· πάτα Αντιγραφή dump)");
             } else {
-                performGlobalAction(GLOBAL_ACTION_BACK);
+                goBack();
                 exitToFeed(tries + 1, done);
             }
         });
@@ -698,7 +728,7 @@ public class BotService extends AccessibilityService {
                     performGlobalAction(GLOBAL_ACTION_BACK);
                     return;
                 }
-                if (idx == 1) snap("άνοιξε το πρώτο βίντεο του προφίλ");
+                snap("βίντεο " + idx + " στο προφίλ");
                 likeInProfile();
             }));
             if (i < likes) st.add(new Step(700 + rnd.nextInt(300), () -> swipeNextVideo(null)));
