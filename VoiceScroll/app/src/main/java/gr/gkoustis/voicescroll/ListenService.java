@@ -46,7 +46,7 @@ public class ListenService extends Service {
         } else b = new Notification.Builder(this);
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
         PendingIntent stop = PendingIntent.getService(this, 1, new Intent(this, ListenService.class).setAction("stop"), PendingIntent.FLAG_IMMUTABLE);
-        Notification n = b.setSmallIcon(android.R.drawable.ic_btn_speak_now).setContentTitle("Το VoiceScroll ακούει")
+        Notification n = b.setSmallIcon(android.R.drawable.ic_btn_speak_now).setContentTitle("Το Token Scroll ακούει")
                 .setContentText("Πες scroll, stop ή like").setContentIntent(open).setOngoing(true)
                 .addAction(new Notification.Action.Builder(null, "Κλείσιμο", stop).build()).build();
         try {

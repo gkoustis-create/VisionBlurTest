@@ -93,7 +93,7 @@ public class MainActivity extends Activity {
     }
 
     private void showMic() {
-        title("VoiceScroll", "Scroll στο TikTok με τη φωνή σου");
+        title("Token Scroll", "Scroll στο TikTok με τη φωνή σου");
         para("Για να σε ακούει χρειάζεται το μικρόφωνο. Η φωνή σου δεν φεύγει από το κινητό: η εφαρμογή δεν έχει καν άδεια για ίντερνετ.");
         button("Άνοιγμα μικροφώνου", ACC, v -> {
             if (askedMic && !shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)) {
@@ -185,7 +185,7 @@ public class MainActivity extends Activity {
 
     private void showAccess() {
         title("Η φωνή σου κλειδώθηκε ✓", "Ένα τελευταίο βήμα");
-        para("Για να κάνει scroll και like στη θέση του δαχτύλου σου, άνοιξε την υπηρεσία:\n\nΕγκατεστημένες εφαρμογές → VoiceScroll → Ενεργοποίηση");
+        para("Για να κάνει scroll και like στη θέση του δαχτύλου σου, άνοιξε την υπηρεσία:\n\nΕγκατεστημένες εφαρμογές → Token Scroll → Ενεργοποίηση");
         button("Άνοιγμα Προσβασιμότητας", ACC, v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
     }
 
@@ -193,7 +193,7 @@ public class MainActivity extends Activity {
 
     private void showMain() {
         final boolean on = ListenService.running;
-        title("VoiceScroll", on ? "Σε ακούει. Πήγαινε στο TikTok." : "Κλειστό");
+        title("Token Scroll", on ? "Σε ακούει. Πήγαινε στο TikTok." : "Κλειστό");
         button(on ? "Σταμάτα να ακούς" : "Ξεκίνα και άνοιξε το TikTok", on ? RED : ACC, v -> {
             Intent i = new Intent(this, ListenService.class);
             if (on) stopService(i);
