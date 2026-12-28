@@ -22,10 +22,10 @@ jobs:
         working-directory: VoiceScroll
         run: |
           gradle :app:assembleDebug --no-daemon
-          cp app/build/outputs/apk/debug/app-debug.apk ../TokenScroll-${{ github.run_number }}.apk
+          cp app/build/outputs/apk/debug/app-debug.apk ../TokScroll-${{ github.run_number }}.apk
           ls -la ../*.apk
       - uses: actions/upload-artifact@v4
-        with: { name: apk, path: 'TokenScroll-*.apk' }
+        with: { name: apk, path: 'TokScroll-*.apk' }
 
   test:
     runs-on: ubuntu-latest
@@ -62,8 +62,8 @@ jobs:
         with: { name: apk }
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: tokenscroll-${{ github.run_number }}
-          name: Token Scroll — έκδοση ${{ github.run_number }}
+          tag_name: tokscroll-${{ github.run_number }}
+          name: Tok & Scroll — έκδοση ${{ github.run_number }}
           target_commitish: ${{ github.sha }}
-          body: Κατέβασε το TokenScroll-${{ github.run_number }}.apk από τα Assets και άνοιξέ το στο κινητό.
-          files: TokenScroll-*.apk
+          body: Κατέβασε το TokScroll-${{ github.run_number }}.apk από τα Assets και άνοιξέ το στο κινητό.
+          files: TokScroll-*.apk
