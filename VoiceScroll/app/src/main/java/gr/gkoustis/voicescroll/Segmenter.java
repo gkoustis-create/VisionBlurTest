@@ -12,7 +12,7 @@ public class Segmenter {
     static final int H = 220;                     // 4,4 δευτ. ιστορικό
     static final int END = 13;                    // 260 ms πτώση μετά
     static final int BEFORE = 8;                  // 160 ms πτώση πριν
-    static final int MIN = 5, MAX = 60;           // 0,1 - 1,2 δευτ.
+    static final int MIN = 3, MAX = 60;           // το κοφτό «stop» έχει μόνο 60-80 ms δυνατά
 
     public volatile float ratio = 2.0f;           // πόσο πιο δυνατά από το περιβάλλον
     public volatile float drop = 0.35f;           // πόσο πέφτει ο ήχος γύρω από τη λέξη
@@ -22,6 +22,7 @@ public class Segmenter {
     private final float[] ring = new float[FRAME * H];
     private long t = 0;                           // αριθμός καρέ
     private long lastEnd = -1;
+    private float lastPeak = 0;
     private float level = 0;
 
     private float loud = 100f;
@@ -70,6 +71,9 @@ public class Segmenter {
             if (p < ratio * around) return null;
             q = p / Math.max(around, 1e-5f);
         }
+        // Ουρά/αντίλαλος της προηγούμενης λέξης, όχι νέα λέξη
+        if (lastEnd >= 0 && start - lastEnd < 45 && p < 0.4f * lastPeak) return null;
+        lastPeak = p;
         loud = q;
         lastEnd = end;
         return cut(Math.max(0, start - 9), Math.min(now, end + 7));
