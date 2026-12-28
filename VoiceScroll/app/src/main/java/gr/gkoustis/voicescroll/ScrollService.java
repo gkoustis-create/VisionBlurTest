@@ -26,7 +26,7 @@ import java.util.Set;
 /** Κλειδωμένο σε τρεις κινήσεις: επόμενο βίντεο, στάση, ένα like. Μόνο μέσα στο TikTok. */
 public class ScrollService extends AccessibilityService {
     static volatile ScrollService instance;
-    private static final Set<String> TIKTOK = new HashSet<>(Arrays.asList("com.zhiliaoapp.musically", "com.ss.android.ugc.trill"));
+    private static final Set<String> TIKTOK = new HashSet<>(Arrays.asList("com.zhiliaoapp.musically", "com.ss.android.ugc.trill", BuildConfig.CI_TARGET));
 
     private final Handler h = new Handler(Looper.getMainLooper());
     private final Random rnd = new Random();
@@ -40,14 +40,15 @@ public class ScrollService extends AccessibilityService {
         }
     };
 
-    @Override protected void onServiceConnected() { instance = this; }
+    @Override protected void onServiceConnected() { instance = this; Diag.log("η Προσβασιμότητα συνδέθηκε"); }
     @Override public void onAccessibilityEvent(AccessibilityEvent e) { }
     @Override public void onInterrupt() { halt(); }
-    @Override public boolean onUnbind(Intent i) { halt(); hidePill(); instance = null; return super.onUnbind(i); }
+    @Override public boolean onUnbind(Intent i) { Diag.log("η Προσβασιμότητα αποσυνδέθηκε"); halt(); hidePill(); instance = null; return super.onUnbind(i); }
 
     /** Καλείται από οποιοδήποτε νήμα. */
     void command(final Commands.Cmd c) {
         h.post(() -> {
+            Diag.log("εντολή " + c + ", μπροστά είναι " + front());
             if (c == Commands.Cmd.STOP) { halt(); say("⏸  STOP"); return; }
             if (!inTikTok()) { say("Άνοιξε το TikTok"); return; }
             if (c == Commands.Cmd.SCROLL) {
@@ -71,9 +72,31 @@ public class ScrollService extends AccessibilityService {
         h.postDelayed(next, Store.seconds(this) * 1000L);
     }
 
-    private boolean inTikTok() {
+    private String front() {
         AccessibilityNodeInfo r = getRootInActiveWindow();
-        return r != null && r.getPackageName() != null && TIKTOK.contains(r.getPackageName().toString());
+        return r == null ? "άγνωστο" : String.valueOf(r.getPackageName());
+    }
+
+    private boolean inTikTok() {
+        String f = front();
+        return !f.isEmpty() && TIKTOK.contains(f);
+    }
+
+    private void send(GestureDescription g, final String what) {
+        boolean ok = dispatchGesture(g, new GestureResultCallback() {
+            @Override public void onCompleted(GestureDescription d) { Diag.log("κίνηση " + what + ": έγινε"); }
+            @Override public void onCancelled(GestureDescription d) { Diag.log("κίνηση " + what + ": ΑΚΥΡΩΘΗΚΕ"); }
+        }, null);
+        if (!ok) Diag.log("κίνηση " + what + ": ΔΕΝ ΣΤΑΛΘΗΚΕ");
+    }
+
+    /** Δοκιμή χωρίς φωνή: ένα scroll σε 6 δευτερόλεπτα. */
+    void testScroll() {
+        Diag.log("δοκιμή κίνησης σε 6 δευτ.");
+        say("Δοκιμή scroll σε 6 δευτ.");
+        h.postDelayed(() -> command(Commands.Cmd.SCROLL), 6000);
+        if (!BuildConfig.CI_TARGET.isEmpty()) h.postDelayed(() -> command(Commands.Cmd.LIKE), 8000);
+        h.postDelayed(() -> { halt(); if (!ListenService.running) hidePill(); }, 11000);
     }
 
     private Point size() {
@@ -88,8 +111,8 @@ public class ScrollService extends AccessibilityService {
         Path p = new Path();
         p.moveTo(x, s.y * 0.74f);
         p.lineTo(x, s.y * 0.30f);
-        dispatchGesture(new GestureDescription.Builder()
-                .addStroke(new GestureDescription.StrokeDescription(p, 0, 260)).build(), null, null);
+        send(new GestureDescription.Builder()
+                .addStroke(new GestureDescription.StrokeDescription(p, 0, 260)).build(), "scroll");
     }
 
     private void doubleTap() {
@@ -97,9 +120,9 @@ public class ScrollService extends AccessibilityService {
         float x = s.x / 2f, y = s.y * 0.45f;
         Path a = new Path(); a.moveTo(x, y);
         Path b = new Path(); b.moveTo(x + 2, y + 2);
-        dispatchGesture(new GestureDescription.Builder()
+        send(new GestureDescription.Builder()
                 .addStroke(new GestureDescription.StrokeDescription(a, 0, 40))
-                .addStroke(new GestureDescription.StrokeDescription(b, 130, 40)).build(), null, null);
+                .addStroke(new GestureDescription.StrokeDescription(b, 130, 40)).build(), "like");
     }
 
     private boolean isLive(AccessibilityNodeInfo n, int depth) {

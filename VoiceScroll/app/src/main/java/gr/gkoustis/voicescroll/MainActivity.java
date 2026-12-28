@@ -220,6 +220,18 @@ public class MainActivity extends Activity {
         add(l, "Τι άκουσε", 14, DIM);
         history = add(l, ListenService.history(), 15, Color.WHITE);
 
+        button("Αντιγραφή διάγνωσης", ACC, v -> {
+            android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("διάγνωση", Diag.report(this)));
+            android.widget.Toast.makeText(this, "Αντιγράφηκε. Κόλλησέ το στη συζήτηση.", android.widget.Toast.LENGTH_LONG).show();
+        });
+        button("Δοκιμή scroll χωρίς φωνή", CARD, v -> {
+            ScrollService s = ScrollService.instance;
+            if (s == null) { Diag.log("δοκιμή: η Προσβασιμότητα ΔΕΝ είναι συνδεδεμένη"); android.widget.Toast.makeText(this, "Η Προσβασιμότητα δεν είναι συνδεδεμένη. Κλείσε την και άνοιξέ την ξανά.", android.widget.Toast.LENGTH_LONG).show(); return; }
+            s.testScroll();
+            openTikTok();
+        });
+
         button("Ξανά εκμάθηση φωνής", CARD, v -> {
             stopService(new Intent(this, ListenService.class));
             Store.p(this).edit().putBoolean("enrolled", false).apply();
@@ -228,7 +240,8 @@ public class MainActivity extends Activity {
     }
 
     private void openTikTok() {
-        for (String p : new String[]{"com.zhiliaoapp.musically", "com.ss.android.ugc.trill"}) {
+        for (String p : new String[]{"com.zhiliaoapp.musically", "com.ss.android.ugc.trill", BuildConfig.CI_TARGET}) {
+            if (p.isEmpty()) continue;
             Intent i = getPackageManager().getLaunchIntentForPackage(p);
             if (i != null) { startActivity(i); return; }
         }

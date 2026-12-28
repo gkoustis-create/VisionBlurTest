@@ -13,12 +13,14 @@ android {
         def run = (System.getenv('GITHUB_RUN_NUMBER') ?: '0').toInteger()
         versionCode 1 + run
         versionName "1.${run}"
+        buildConfigField 'String', 'CI_TARGET', System.getenv('CI_EMULATOR') ? '"gr.gkoustis.faketok"' : '""'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         ndk {
             // x86_64 μόνο για τη δοκιμή σε εικονικό κινητό στο GitHub
             abiFilters(*(System.getenv('CI_EMULATOR') ? ['x86_64'] : ['arm64-v8a', 'armeabi-v7a']))
         }
     }
+    buildFeatures { buildConfig true }
     androidResources { noCompress 'onnx' }
     packaging {
         jniLibs {

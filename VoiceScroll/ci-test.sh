@@ -4,7 +4,8 @@ set -x
 mkdir -p screens
 which convert || (sudo apt-get update -qq; sudo apt-get install -y -qq imagemagick)
 A=gr.gkoustis.voicescroll
-gradle :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon || exit 1
+gradle :faketok:assembleDebug :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon || exit 1
+adb install -r faketok/build/outputs/apk/debug/faketok-debug.apk || exit 1
 adb install -r app/build/outputs/apk/debug/app-debug.apk || exit 1
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || exit 1
 shot() { adb exec-out screencap -p > "screens/$1.png"; }
@@ -24,6 +25,9 @@ adb shell input tap $XY; sleep 5; shot 5-listening
 adb shell am start -W -n $A/.MainActivity; sleep 3; adb shell input swipe 160 500 160 100; sleep 2; shot 6-bottom
 adb shell dumpsys activity services $A | grep -E "isForeground|ServiceRecord" | tee screens/services.txt
 adb logcat -d | grep -E "VS_TEST|FATAL EXCEPTION|AndroidRuntime|$A" | tail -80 | tee screens/log.txt
+adb shell input swipe 160 560 160 60; sleep 2; adb shell input swipe 160 560 160 60; sleep 2; shot 7-bottom
+adb shell input tap 160 500; sleep 13; shot 8-faketok
+adb logcat -d | grep -E "FAKETOK|VS_DIAG" | tail -40
 python3 - <<'P'
 # Οι οθόνες και ως κείμενο στο log
 import subprocess,base64,glob
@@ -33,4 +37,6 @@ for i in range(0,len(b),3000): print('IMG:'+b[i:i+3000])
 P
 grep -q "^OK (" screens/test.txt || exit 1
 grep -q "isForeground=true" screens/services.txt || exit 1
-! grep -q "FATAL EXCEPTION" screens/log.txt
+if grep -q "FATAL EXCEPTION" screens/log.txt; then exit 1; fi
+adb logcat -d | grep -q 'FAKETOK scroll' || exit 1
+adb logcat -d | grep -q 'FAKETOK doubletap' || exit 1

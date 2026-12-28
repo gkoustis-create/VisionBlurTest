@@ -1,0 +1,8 @@
+// ΜΟΝΟ για τη δοκιμή στο GitHub: άδεια οθόνη που γράφει τι κινήσεις δέχτηκε
+plugins { id 'com.android.application' }
+android {
+    namespace 'gr.gkoustis.faketok'
+    compileSdk 35
+    defaultConfig { applicationId 'gr.gkoustis.faketok'; minSdk 24; targetSdk 35 }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}

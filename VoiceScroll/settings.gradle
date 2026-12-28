@@ -14,3 +14,5 @@ dependencyResolutionManagement {
 }
 rootProject.name = "VoiceScroll"
 include ':app'
+
+if (System.getenv('CI_EMULATOR')) include ':faketok'

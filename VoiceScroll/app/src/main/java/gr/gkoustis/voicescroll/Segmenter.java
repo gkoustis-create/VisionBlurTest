@@ -26,6 +26,11 @@ public class Segmenter {
     private float level = 0;
 
     private float loud = 100f;
+    private String why = null;
+
+    /** Γιατί απορρίφθηκε ο τελευταίος δυνατός ήχος (μία φορά ο καθένας), αλλιώς null. */
+    public String takeReject() { String w = why; why = null; return w; }
+
 
     public float level() { return level; }
 
@@ -57,9 +62,9 @@ public class Segmenter {
         for (; i >= 0 && pk - i <= MAX + BEFORE; i--) {
             if (at(i) < low) { if (++run >= BEFORE) break; } else { run = 0; start = i; }
         }
-        if (run < BEFORE && i >= 0) return null;  // συνεχόμενη ομιλία
+        if (run < BEFORE && i >= 0) { why = "συνεχόμενος ήχος, δεν ξεχωρίζει λέξη · ένταση " + p; return null; }
         int len = (int) (end - start + 1);
-        if (len < MIN || len > MAX) return null;
+        if (len < MIN || len > MAX) { why = "διάρκεια " + len * 20 + "ms · ένταση " + p; return null; }
         // περιβάλλον πριν από τη λέξη
         float q = 100f;
         int n = (int) Math.min(100, start);
@@ -68,7 +73,7 @@ public class Segmenter {
             for (int k = 0; k < n; k++) s[k] = at(start - 1 - k);
             Arrays.sort(s);
             float around = s[(int) (n * 0.7f)];
-            if (p < ratio * around) return null;
+            if (p < ratio * around) { why = "όχι πιο δυνατά από το βίντεο · ένταση " + p + " γύρω " + around; return null; }
             q = p / Math.max(around, 1e-5f);
         }
         // Ουρά/αντίλαλος της προηγούμενης λέξης, όχι νέα λέξη

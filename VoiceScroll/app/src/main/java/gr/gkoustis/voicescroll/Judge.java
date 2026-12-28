@@ -5,7 +5,7 @@ import java.util.Locale;
 /** Αποφασίζει αν μια λέξη είναι εντολή ΚΑΙ αν την είπε ο ιδιοκτήτης. */
 final class Judge {
     static final class Verdict {
-        Commands.Cmd cmd; boolean accepted; float score; String text = "";
+        Commands.Cmd cmd; boolean accepted; float score, need; String text = "";
         String describe() {
             if (cmd == null) return text.isEmpty() ? "…" : "άκουσα «" + text.toLowerCase(Locale.ROOT) + "» – δεν είναι εντολή";
             return cmd + (accepted ? " ✓" : " ✗ άλλη φωνή") + String.format(Locale.US, " (%d%%)", Math.round(Math.max(0, score) * 100));
@@ -20,7 +20,8 @@ final class Judge {
         if (r.cmd == null) r.cmd = Commands.match(r.text);
         if (r.cmd == null) return r;
         r.score = Engine.best(e.print(word), v.prints.get(r.cmd));
-        r.accepted = !lock || v.prints.get(r.cmd).isEmpty() || r.score >= threshold(strict, loudness);
+        r.need = threshold(strict, loudness);
+        r.accepted = !lock || v.prints.get(r.cmd).isEmpty() || r.score >= r.need;
         return r;
     }
 
