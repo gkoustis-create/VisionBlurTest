@@ -61,7 +61,7 @@ public class ListenService extends Service {
         ScrollService s0 = ScrollService.instance;
         Diag.log("ξεκίνησε να ακούει, υπηρεσία κινήσεων=" + (s0 != null));
         if (s0 != null) s0.say("🎤 Ακούω");
-        mic.start(Store.echo(this), new Mic.Listener() {
+        mic.start(this, Store.echo(this), new Mic.Listener() {
             @Override public void onWord(float[] w, float loud) {
                 Judge.Verdict v = Judge.judge(Engine.get(ListenService.this), voice, Store.lock(ListenService.this),
                         Store.strict(ListenService.this), w, loud);

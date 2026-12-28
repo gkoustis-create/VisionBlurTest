@@ -2,3 +2,4 @@ app/libs/*.aar
 app/src/main/assets/*
 build/
 .gradle/
+!app/src/main/assets/bpe.vocab

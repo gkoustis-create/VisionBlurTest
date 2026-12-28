@@ -16,7 +16,7 @@ public class Segmenter {
 
     public volatile float ratio = 2.0f;           // πόσο πιο δυνατά από το περιβάλλον
     public volatile float drop = 0.35f;           // πόσο πέφτει ο ήχος γύρω από τη λέξη
-    public volatile float minLevel = 0.008f;
+    public volatile float minLevel = 0.0016f;
 
     private final float[] rms = new float[H];
     private final float[] ring = new float[FRAME * H];
@@ -81,7 +81,7 @@ public class Segmenter {
         lastPeak = p;
         loud = q;
         lastEnd = end;
-        return cut(Math.max(0, start - 9), Math.min(now, end + 7));
+        return cut(Math.max(0, start - 9), Math.min(now, end + 12));
     }
 
     private float[] cut(long a, long b) {
@@ -92,7 +92,7 @@ public class Segmenter {
             int base = (int) (i % H) * FRAME;
             for (int j = 0; j < FRAME; j++) { float v = ring[base + j]; o[k++] = v; max = Math.max(max, Math.abs(v)); }
         }
-        float g = 0.4f / max;
+        float g = Math.min(200f, 0.4f / max);
         for (int j = 0; j < o.length; j++) o[j] *= g;
         return o;
     }

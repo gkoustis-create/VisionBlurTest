@@ -17,7 +17,9 @@ import java.util.*;
 /** Περνάει ηχογραφημένες λέξεις από ΟΛΗ την αλυσίδα της εφαρμογής, σε εικονικό κινητό. */
 @RunWith(AndroidJUnit4.class)
 public class EngineTest {
-    private List<float[]> words(String wav) throws Exception {
+    private List<float[]> words(String wav) throws Exception { return words(wav, 1f); }
+
+    private List<float[]> words(String wav, float gain) throws Exception {
         InputStream in = InstrumentationRegistry.getInstrumentation().getContext().getAssets().open(wav);
         DataInputStream d = new DataInputStream(new BufferedInputStream(in));
         d.skipBytes(44);
@@ -28,7 +30,7 @@ public class EngineTest {
         try {
             while (true) {
                 d.readFully(b);
-                for (int i = 0; i < f.length; i++) f[i] = (short) ((b[2 * i] & 255) | (b[2 * i + 1] << 8)) / 32768f;
+                for (int i = 0; i < f.length; i++) f[i] = (short) ((b[2 * i] & 255) | (b[2 * i + 1] << 8)) / 32768f * gain;
                 float[] w = s.push(f);
                 if (w != null) out.add(w);
             }
@@ -53,13 +55,22 @@ public class EngineTest {
         assertEquals(3, own.size());
         for (int i = 0; i < 3; i++) {
             long t = System.currentTimeMillis();
-            Judge.Verdict r = Judge.judge(e, v, true, 0.5f, own.get(i), 100);
+            Judge.Verdict r = Judge.judge(e, v, true, 0.35f, own.get(i), 100);
             Log.i("VS_TEST", "own " + r.describe() + " " + (System.currentTimeMillis() - t) + "ms");
             assertEquals(want[i], r.cmd);
             assertTrue(r.describe(), r.accepted);
         }
+        // Χαμηλά, στη στάθμη που έδωσε το S10 (μέγιστο 0,004-0,007)
+        List<float[]> low = words("own.wav", 0.03f);
+        assertEquals(3, low.size());
+        for (int i = 0; i < 3; i++) {
+            Judge.Verdict r = Judge.judge(e, v, true, 0.35f, low.get(i), 100);
+            Log.i("VS_TEST", "low " + r.describe());
+            assertEquals(want[i], r.cmd);
+            assertTrue(r.describe(), r.accepted);
+        }
         for (float[] w : other) {
-            Judge.Verdict r = Judge.judge(e, v, true, 0.5f, w, 100);
+            Judge.Verdict r = Judge.judge(e, v, true, 0.35f, w, 100);
             Log.i("VS_TEST", "other " + r.describe());
             assertFalse(r.describe(), r.accepted);
         }

@@ -112,7 +112,7 @@ public class MainActivity extends Activity {
     private void showLearn() {
         stopService(new Intent(this, ListenService.class));
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        title("Κλείδωμα φωνής", "Σε ήσυχο μέρος, με την κανονική σου φωνή");
+        title("Κλείδωμα φωνής", "Σε ησυχία, με το κινητό εκεί που το κρατάς όταν βλέπεις TikTok");
         big = text("", 46, Color.WHITE, true);
         big.setGravity(Gravity.CENTER);
         big.setPadding(0, dp(70), 0, dp(12));
@@ -133,7 +133,7 @@ public class MainActivity extends Activity {
             h.post(() -> {
                 if (mic != m) return;
                 feedback.setText("Σε ακούω");
-                m.start(Store.echo(this), new Mic.Listener() {
+                m.start(this, Store.echo(this), new Mic.Listener() {
                     @Override public void onWord(float[] w, float loud) {
                         final String t = Commands.clean(e.hear(w));
                         final float[] p = e.print(w);
@@ -212,7 +212,7 @@ public class MainActivity extends Activity {
 
         LinearLayout o = card();
         slider(o, 2, 30, Store.seconds(this), n -> "Αλλαγή βίντεο κάθε " + n + " δευτ.", n -> Store.p(this).edit().putInt("seconds", n).apply());
-        slider(o, 20, 80, Math.round(Store.strict(this) * 100), n -> "Αυστηρότητα φωνής: " + n + "%", n -> Store.p(this).edit().putInt("strict", n).apply());
+        slider(o, 10, 80, Math.round(Store.strict(this) * 100), n -> "Αυστηρότητα φωνής: " + n + "%", n -> Store.p(this).edit().putInt("strict", n).apply());
         check(o, "Μόνο η δική μου φωνή", Store.lock(this), "lock");
         check(o, "Να αφαιρεί τον ήχο του βίντεο", Store.echo(this), "echo");
 

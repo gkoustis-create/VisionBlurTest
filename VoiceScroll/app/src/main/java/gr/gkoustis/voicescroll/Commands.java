@@ -7,12 +7,11 @@ import java.util.regex.Pattern;
 public final class Commands {
     public enum Cmd { SCROLL, STOP, LIKE }
 
-    /** Μικρές λέξεις που «ακούει» η μηχανή μπροστά από την εντολή όταν παίζει ήχος από πίσω. */
-    private static final String PRE = "((IT|ITS|I|HE|HES|SO|THAT|THATS|THUS|LETS|WHATS|TO) )?";
+    // Πώς γράφει η μηχανή την κάθε λέξη, ανάλογα με την προφορά
     private static final Pattern SCROLL = Pattern.compile(
-            PRE + "(SCR\\w+|SCAR\\w+|SCUR\\w+|SCORR\\w+|SCHOOL|SKIR\\w+|STROLL|GROLL|SPRAWL|CRUEL|GIRL)( ALL| UP)?");
-    private static final Pattern STOP = Pattern.compile(PRE + "(STOP\\w*|STEP|STUFF|SOP|STUB|STAPH?)");
-    private static final Pattern LIKE = Pattern.compile(PRE + "(LIKE[SD]?|LIGHT|LAKE|BLAKE|FLAKE|LIFE|LICK|LYKE)");
+            "SCR\\w+|SCAR\\w+|SCUR\\w+|SCORR\\w+|SCHOOL|SKIR\\w+|SKULL|STROLL|SPRAWL|GROLL|GROW(L|N|LED|LS|ING)?|CRAWL(ED)?|CORAL|CORRAL|CRUEL|GIRL|GRAWL|KROLL|ROLL(ED)?");
+    private static final Pattern STOP = Pattern.compile("STOP\\w*|STEP|STUFF|SOP|STUB|STAPH?|STOUT");
+    private static final Pattern LIKE = Pattern.compile("LIKE[SD]?|LIGHT|LAKE|BLAKE|FLAKE|LIFE|LICK|LYKE|ALIKE");
 
     private Commands() { }
 
@@ -26,11 +25,23 @@ public final class Commands {
         return s;
     }
 
-    public static Cmd match(String heard) {
-        String s = clean(heard);
-        if (SCROLL.matcher(s).matches()) return Cmd.SCROLL;
-        if (STOP.matcher(s).matches()) return Cmd.STOP;
-        if (LIKE.matcher(s).matches()) return Cmd.LIKE;
+    private static Cmd one(String w) {
+        if (SCROLL.matcher(w).matches()) return Cmd.SCROLL;
+        if (STOP.matcher(w).matches()) return Cmd.STOP;
+        if (LIKE.matcher(w).matches()) return Cmd.LIKE;
         return null;
+    }
+
+    /** Η εντολή μπορεί να έχει γύρω της 1-2 μικρές λέξεις (ανάσα, αντίλαλος), όχι ολόκληρη φράση. */
+    public static Cmd match(String heard) {
+        String[] w = clean(heard).split(" ");
+        if (w.length > 3) return null;
+        Cmd found = null;
+        for (String x : w) {
+            Cmd c = one(x);
+            if (c != null) { if (found != null && found != c) return null; found = c; }
+            else if (x.length() > 5) return null;
+        }
+        return found;
     }
 }

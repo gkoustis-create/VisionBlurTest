@@ -7,6 +7,8 @@ import com.k2fsa.sherpa.onnx.*;
 
 /** Η αναγνώριση: ήχος λέξης -> κείμενο, και ήχος λέξης -> αποτύπωμα φωνής. Χωρίς ίντερνετ. */
 final class Engine {
+    /** Πόσο «περιμένει» η μηχανή να ακούσει τις τρεις λέξεις. */
+    private static final float HOT = 2.5f;
     private static Engine instance;
     private final OnlineRecognizer asr;
     private final SpeakerEmbeddingExtractor spk;
@@ -25,10 +27,13 @@ final class Engine {
         m.setTransducer(t);
         m.setTokens("tokens.txt");
         m.setNumThreads(2);
+        m.setModelingUnit("bpe");
+        m.setBpeVocab("bpe.vocab");
         OnlineRecognizerConfig cfg = new OnlineRecognizerConfig();
         cfg.setModelConfig(m);
         cfg.setDecodingMethod("modified_beam_search");
         cfg.setEnableEndpoint(false);
+        cfg.setHotwordsScore(HOT);
         asr = new OnlineRecognizer(am, cfg);
         spk = new SpeakerEmbeddingExtractor(am, new SpeakerEmbeddingExtractorConfig("speaker.onnx", 2, false, "cpu"));
     }
@@ -36,7 +41,7 @@ final class Engine {
     synchronized String hear(float[] w) {
         float[] x = new float[4800 + w.length + 9600];
         System.arraycopy(w, 0, x, 4800, w.length);
-        OnlineStream s = asr.createStream("");
+        OnlineStream s = asr.createStream("SCROLL/STOP/LIKE");
         try {
             s.acceptWaveform(x, Segmenter.RATE);
             while (asr.isReady(s)) asr.decode(s);

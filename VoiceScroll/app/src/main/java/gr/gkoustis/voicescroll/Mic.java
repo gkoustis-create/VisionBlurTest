@@ -1,7 +1,10 @@
 package gr.gkoustis.voicescroll;
 
 import android.annotation.SuppressLint;
+import android.content.Context;
+import android.media.AudioDeviceInfo;
 import android.media.AudioFormat;
+import android.media.AudioManager;
 import android.media.AudioRecord;
 import android.media.AudioRecordingConfiguration;
 import android.media.MediaRecorder;
@@ -19,20 +22,39 @@ final class Mic {
     private Thread thread;
 
     @SuppressLint("MissingPermission")
-    void start(final boolean echo, final Listener l) {
+    void start(final Context c, final boolean echo, final Listener l) {
         if (on) return;
         on = true;
         thread = new Thread(() -> {
-            // Αν το κινητό δίνει απόλυτη σιωπή με τη μία πηγή, δοκιμάζει την άλλη
-            if (run(echo, l, true)) run(!echo, l, false);
+            // Η αφαίρεση ήχου χαμηλώνει και αλλοιώνει τη φωνή, οπότε μπαίνει μόνο όσο το ηχείο παίζει βίντεο
+            boolean stuck = false;
+            while (on) {
+                boolean use = stuck ? !echo : echo && speakerPlays(c);
+                int r = run(c, use, echo, stuck, l);
+                if (r == STOP) break;
+                if (r == SILENT) stuck = !stuck;
+            }
             on = false;
         }, "mic");
         thread.start();
     }
 
-    /** true = έδωσε μόνο μηδενικά και αξίζει να δοκιμαστεί η άλλη πηγή. */
+    private static final int STOP = 0, SWITCH = 1, SILENT = 2;
+
+    private static boolean speakerPlays(Context c) {
+        AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
+        if (am.getStreamVolume(AudioManager.STREAM_MUSIC) == 0) return false;
+        for (AudioDeviceInfo d : am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
+            int t = d.getType();
+            if (t == AudioDeviceInfo.TYPE_WIRED_HEADPHONES || t == AudioDeviceInfo.TYPE_WIRED_HEADSET
+                    || t == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || t == AudioDeviceInfo.TYPE_USB_HEADSET) return false;
+        }
+        return true;
+    }
+
+    /** Τρέχει με μία πηγή μέχρι να σταματήσει, να χρειαστεί άλλη πηγή ή να δώσει απόλυτη σιωπή. */
     @SuppressLint("MissingPermission")
-    private boolean run(final boolean echo, final Listener l, boolean mayRetry) {
+    private int run(Context c, final boolean echo, boolean wantEcho, boolean fixed, final Listener l) {
             AudioRecord rec = null;
             AcousticEchoCanceler aec = null;
             try {
@@ -40,7 +62,7 @@ final class Mic {
                 // Μεγάλος buffer (2 δευτ.) ώστε να μη χάνεται ήχος όσο γίνεται η αναγνώριση
                 rec = new AudioRecord(echo ? MediaRecorder.AudioSource.VOICE_COMMUNICATION : MediaRecorder.AudioSource.VOICE_RECOGNITION,
                         Segmenter.RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, Math.max(min, Segmenter.RATE * 4));
-                if (rec.getState() != AudioRecord.STATE_INITIALIZED) { l.onError("Το μικρόφωνο δεν άνοιξε"); return false; }
+                if (rec.getState() != AudioRecord.STATE_INITIALIZED) { l.onError("Το μικρόφωνο δεν άνοιξε"); return STOP; }
                 if (echo && AcousticEchoCanceler.isAvailable()) {
                     aec = AcousticEchoCanceler.create(rec.getAudioSessionId());
                     if (aec != null) aec.setEnabled(true);
@@ -58,7 +80,7 @@ final class Mic {
                     int got = 0;
                     while (on && got < s.length) {
                         int r = rec.read(s, got, s.length - got);
-                        if (r < 0) { l.onError("Το μικρόφωνο σταμάτησε (" + r + ")"); return false; }
+                        if (r < 0) { l.onError("Το μικρόφωνο σταμάτησε (" + r + ")"); return STOP; }
                         got += r;
                     }
                     if (!on) break;
@@ -72,7 +94,8 @@ final class Mic {
                     if (n % 150 == 0) {
                         Diag.log(String.format(java.util.Locale.US, "ήχος 3 δευτ: μέσος %.4f μέγιστος %.4f%s", sum / 150, max, silenced(rec) ? " ΤΟ ANDROID ΕΚΛΕΙΣΕ ΤΟ ΜΙΚΡΟΦΩΝΟ" : ""));
                         max = 0; sum = 0;
-                        if (!anySound && mayRetry) { Diag.log("μόνο σιωπή, αλλάζω πηγή μικροφώνου"); return true; }
+                        if (!fixed && wantEcho && speakerPlays(c) != echo) { Diag.log("άλλαξε η ένταση, αλλάζω πηγή μικροφώνου"); return SWITCH; }
+                        if (!anySound) { Diag.log("μόνο σιωπή, αλλάζω πηγή μικροφώνου"); return SILENT; }
                     }
                     if (w != null) l.onWord(w, seg.loudness());
                 }
@@ -82,7 +105,7 @@ final class Mic {
                 if (aec != null) aec.release();
                 if (rec != null) { try { rec.stop(); } catch (Throwable ignored) { } rec.release(); }
             }
-        return false;
+        return STOP;
     }
 
     private static boolean silenced(AudioRecord r) {
