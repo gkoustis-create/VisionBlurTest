@@ -75,7 +75,10 @@ public class ListenService extends Service {
                 }
                 Diag.log(String.format(java.util.Locale.US, v.cmd + " %dms, %.1fx πάνω από γύρω, ομοιότητα %.2f, όριο %.2f", w.length / 16, loud, v.score, v.need));
                 ScrollService s = ScrollService.instance;
-                if (v.accepted && s != null) fire(s, v.cmd);
+                if (v.accepted && s != null) {
+                    if (gate.word(v.cmd, w.length / 16, android.os.SystemClock.elapsedRealtime())) s.command(v.cmd);
+                    else if (!recent(v.cmd)) Diag.log(v.cmd + ": ίδια λέξη με την προηγούμενη εντολή, αγνοήθηκε");
+                }
                 else if (s != null) s.say(getString(R.string.pill_other, v.cmd));
                 else if (v.accepted) Diag.log("Η Προσβασιμότητα είναι κλειστή");
             }
@@ -89,8 +92,9 @@ public class ListenService extends Service {
                     if (like < need) c = null;
                 } else if (Mic.speakerPlays(ListenService.this) && !separated()) c = Commands.inNoise(t); // χωρίς κλείδωμα, πιο αυστηρά
                 ScrollService s = ScrollService.instance;
-                if (c == null || !running || s == null) return;
-                fire(s, c);
+                if (c == null || !running || s == null || (c == Commands.Cmd.BACK && !Commands.clearBack(t))) return;
+                if (gate.window(c, android.os.SystemClock.elapsedRealtime())) s.command(c);
+                else if (!recent(c)) Diag.log(c + " σε συνεχή ήχο: δεν επιβεβαιώθηκε, αγνοήθηκε");
             }
             private float quiet = 0.01f;
             @Override public void onLevel(float l) {
@@ -128,19 +132,9 @@ public class ListenService extends Service {
         return s != null && s.locked() && s.reductionDb() > 5;
     }
 
-    private Commands.Cmd last;
-    private long lastAt;
+    private final Gate gate = new Gate();
 
-    private boolean recent(Commands.Cmd c) { return c == last && android.os.SystemClock.elapsedRealtime() - lastAt < 2200; }
-
-    /** Η ίδια εντολή ακούγεται και από τους δύο ελέγχους· εκτελείται μία φορά. */
-    private boolean fire(ScrollService s, Commands.Cmd c) {
-        if (recent(c)) return false;
-        long now = android.os.SystemClock.elapsedRealtime();
-        last = c; lastAt = now;
-        s.command(c);
-        return true;
-    }
+    private boolean recent(Commands.Cmd c) { return gate.recent(c, android.os.SystemClock.elapsedRealtime()); }
 
     // --- χαμήλωμα του βίντεο όσο ακούει· στο κλείσιμο επιστρέφει όπως ήταν
     private int before = -1, set = -1;

@@ -79,6 +79,22 @@ public class EngineTest {
         assertTrue("refused " + refused, refused >= 2);
     }
 
+    @Test public void oneWordOneCommand() {
+        Gate g = new Gate();
+        org.junit.Assert.assertTrue(g.window(Commands.Cmd.LIKE, 10000));
+        org.junit.Assert.assertFalse(g.window(Commands.Cmd.BACK, 10500)); // η ίδια λέξη, κομμένη
+        org.junit.Assert.assertFalse(g.window(Commands.Cmd.BACK, 11000));
+        org.junit.Assert.assertFalse(g.word(Commands.Cmd.BACK, 500, 10400));
+        org.junit.Assert.assertTrue(g.word(Commands.Cmd.STOP, 500, 11500)); // νέα λέξη αμέσως μετά
+        g = new Gate();
+        org.junit.Assert.assertFalse(g.window(Commands.Cmd.BACK, 10000)); // ίσως μισό «next»
+        org.junit.Assert.assertTrue(g.window(Commands.Cmd.NEXT, 10500));
+        g = new Gate();
+        g.window(Commands.Cmd.BACK, 10000);
+        org.junit.Assert.assertTrue(g.window(Commands.Cmd.BACK, 10500));
+        org.junit.Assert.assertFalse(g.window(Commands.Cmd.LIKE, 11000)); // η ουρά του «back»
+    }
+
     @Test public void knowsBack() throws Exception {
         Engine e = Engine.get(InstrumentationRegistry.getInstrumentation().getTargetContext());
         List<float[]> w = words("back.wav");

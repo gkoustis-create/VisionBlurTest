@@ -9,9 +9,10 @@ final class Judge {
     static Verdict judge(Engine e, Store.Voice v, boolean lock, float strict, float[] word, float loudness) {
         Verdict r = new Verdict();
         r.text = Commands.clean(e.hear(word));
-        // Πρώτα ό,τι έμαθε από εσένα, μετά ο γενικός κανόνας
-        for (Commands.Cmd k : Commands.Cmd.values()) if (!r.text.isEmpty() && !r.text.contains(" ") && v.alias.get(k).contains(r.text)) r.cmd = k;
-        if (r.cmd == null) r.cmd = Commands.match(r.text);
+        // Πρώτα ο γενικός κανόνας, μετά ό,τι ιδιαίτερο έμαθε από εσένα
+        r.cmd = Commands.match(r.text);
+        if (r.cmd == null && !r.text.isEmpty() && !r.text.contains(" "))
+            for (Commands.Cmd k : Commands.Cmd.values()) if (v.alias.get(k).contains(r.text)) r.cmd = k;
         // Ξένη λέξη: σβήνεται αμέσως, δεν γράφεται και δεν δείχνεται πουθενά
         if (r.cmd == null) { r.text = ""; return r; }
         r.score = Engine.best(e.print(word), v.prints.get(r.cmd));

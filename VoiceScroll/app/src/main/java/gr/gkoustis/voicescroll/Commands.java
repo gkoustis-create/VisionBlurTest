@@ -10,7 +10,7 @@ public final class Commands {
     // Πώς γράφει η μηχανή την κάθε λέξη, ανάλογα με την προφορά
     private static final Pattern NEXT = Pattern.compile("NEXT\\w*|NECKS?|NEST|NETS?|EXIT|TEXTS?|CONNECTS?");
     private static final Pattern STOP = Pattern.compile("STOP\\w*|STEP|STUFF|SOP|STUB|STAPH?|STOUT");
-    private static final Pattern LIKE = Pattern.compile("LIKE[SD]?|LIGHT|LAKE|BLAKE|FLAKE|LIFE|LICK|LYKE|ALIKE");
+    private static final Pattern LIKE = Pattern.compile("LIKE[SD]?|LIGHT|LAKE|BLAKE|FLAKE|LIFE|LICK|LYKE|ALIKE|BIKE|MIKE|HIKE|PIKE");
     private static final Pattern BACK = Pattern.compile("BACKS?|BUCKS?|BACH|PACK|BAG");
 
     private Commands() { }
@@ -48,6 +48,9 @@ public final class Commands {
         }
         return found;
     }
+
+    /** Μέσα σε συνεχή ήχο το «back» θέλει καθαρή γραφή. */
+    public static boolean clearBack(String heard) { return (" " + clean(heard) + " ").matches(".* (BACK|BUCK) .*"); }
 
     /** Η μοναδική εντολή που υπάρχει κάπου μέσα στο κείμενο, αλλιώς null. */
     public static Cmd anywhere(String heard) {

@@ -93,7 +93,17 @@ public class ScrollService extends AccessibilityService {
         });
     }
 
+    private long movedAt = -10000;
+
     private void like() {
+        // Όσο το βίντεο γλιστράει ακόμα, ένα πάτημα θα το σταματούσε και θα γύριζε πίσω
+        long wait = movedAt + 1000 - android.os.SystemClock.elapsedRealtime();
+        if (wait > 0) {
+            Diag.log("το like περιμένει " + wait + " ms να κάτσει το βίντεο");
+            if (scrolling) schedule();
+            h.postDelayed(this::like, wait);
+            return;
+        }
         // Σε live το διπλό πάτημα θα έμπαινε μέσα στη μετάδοση
         liveUntil = android.os.SystemClock.elapsedRealtime() + 250;
         if (isLive(getRootInActiveWindow(), 0)) { say(getString(R.string.pill_live)); return; }
@@ -320,6 +330,7 @@ public class ScrollService extends AccessibilityService {
 
     private void swipe(float x, float from, float to, int ms, boolean back) {
         if (back) { float t = from; from = to; to = t; }
+        movedAt = android.os.SystemClock.elapsedRealtime();
         Point s = size();
         Path p = new Path();
         p.moveTo(s.x * x, s.y * from);
