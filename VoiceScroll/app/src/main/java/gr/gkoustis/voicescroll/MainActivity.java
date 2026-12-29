@@ -247,9 +247,8 @@ public class MainActivity extends Activity {
     // ------------------------------------------------------------ κεντρική οθόνη
 
     private void showMain() {
-        TextView t = text("Tok & Scroll", 28, Color.WHITE);
+        TextView t = center("Tok & Scroll", 28, Color.WHITE);
         t.setTypeface(Typeface.DEFAULT_BOLD);
-        t.setGravity(Gravity.CENTER);
         t.setOnLongClickListener(v -> { support(); return true; });
         space(1);
         orb = orb(236);
@@ -337,8 +336,8 @@ public class MainActivity extends Activity {
     private static float loud(float l) { return (float) Math.max(0, Math.min(1, 1 + 0.32 * Math.log10(l * 4 + 1e-6))); }
 
     private void title(String a, int b) {
-        text(a, 28, Color.WHITE).setTypeface(Typeface.DEFAULT_BOLD);
-        text(getString(b), 17, DIM);
+        center(a, 28, Color.WHITE).setTypeface(Typeface.DEFAULT_BOLD);
+        center(getString(b), 17, DIM).setPadding(0, dp(4), 0, 0);
     }
     private TextView text(String s, int sp, int color) { return add(root, s, sp, color); }
     private TextView center(String s, int sp, int color) {
@@ -348,7 +347,10 @@ public class MainActivity extends Activity {
     }
     private TextView add(LinearLayout p, String s, int sp, int color) {
         TextView t = new TextView(this);
-        t.setText(s); t.setTextSize(sp); t.setTextColor(color);
+        t.setText(s); t.setTextColor(color);
+        // Οι τίτλοι είναι ήδη μεγάλοι: δεν μεγαλώνουν άλλο πάνω από 1,2 φορές
+        float scale = getResources().getConfiguration().fontScale;
+        t.setTextSize(sp >= 26 && scale > 1.2f ? sp * 1.2f / scale : sp);
         t.setLineSpacing(0, 1.12f);
         p.addView(t, new LinearLayout.LayoutParams(-1, -2));
         return t;

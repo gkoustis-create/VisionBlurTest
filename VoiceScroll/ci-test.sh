@@ -13,8 +13,11 @@ el() { adb shell run-as $A sh -c "'mkdir -p files; touch files/el'"; }
 en() { adb shell run-as $A rm -f files/el; }
 open() { adb shell am force-stop $A; sleep 1; adb shell am start -W -n $A/.MainActivity; sleep ${1:-5}; }
 access() { adb shell settings put secure enabled_accessibility_services $A/$A.ScrollService; adb shell settings put secure accessibility_enabled 1; }
+# Το force-stop κλείνει την Προσβασιμότητα: ανοίγει πρώτα, μετά την ενεργοποιεί και ξαναγυρίζει στην οθόνη
+main() { open 3; access; sleep 3; adb shell input keyevent 3; sleep 1; adb shell am start -W -n $A/.MainActivity; sleep ${1:-4}; }
+# Το uiautomator αποσυνδέει για λίγο την Προσβασιμότητα, γι' αυτό περιμένει
 # Κέντρο του στοιχείου με αυτό το κείμενο
-at() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml | python3 -c "
+at() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; sleep 3; adb shell cat /sdcard/u.xml | python3 -c "
 import re,sys
 for n in re.findall(r'<node[^>]*>',sys.stdin.read()):
     if re.search(r'(text|content-desc)=\"'+sys.argv[1]+'\"',n):
@@ -26,7 +29,7 @@ adb shell pm grant $A android.permission.RECORD_AUDIO
 open 9; shot 2-el; en; open 9; shot 2-en; sleep 8; shot 2b-en
 adb shell am instrument -w $A.test/androidx.test.runner.AndroidJUnitRunner | tee screens/test.txt
 open; shot 3-en; el; open; shot 3-el; en
-access; open 6; access; sleep 3; shot 4-en
+main; shot 4-en
 P=$(at 'More time'); adb shell input tap $P; sleep 1; adb shell input tap $P; sleep 1; shot 4b-en
 P=$(at 'Less time'); adb shell input tap $P; adb shell input tap $P; sleep 1
 adb shell input tap $(at Start); sleep 9
@@ -37,15 +40,15 @@ P=$(at 'Tok .*Scroll'); adb shell input swipe $P $P 1300; sleep 2; adb shell inp
 adb logcat -d | grep -E "FAKETOK|VS_DIAG" | tail -40
 adb shell am start -W -n $A/.MainActivity; sleep 2; adb shell input tap $(at 'Turn off'); sleep 3
 adb shell dumpsys activity services $A | grep -c "isForeground=true" | tee screens/off.txt
-el; open; access; sleep 2; shot 6-el
-for s in 1.3 1.6; do adb shell settings put system font_scale $s; open; shot 7-el-$s; done
+el; main; shot 6-el; adb shell input tap $(at Ξεκίνα); sleep 4; shot 6b-el; adb shell input tap $(at Κλείσιμο); sleep 2
+for s in 1.3 1.6; do adb shell settings put system font_scale $s; main; shot 7-el-$s; done
 adb shell input swipe 500 1600 500 400; sleep 1; shot 7-el-1.6b
 adb shell settings put secure enabled_accessibility_services '""'; open; shot 7-access
 adb logcat -d | grep -E "VS_TEST|FATAL EXCEPTION|AndroidRuntime|$A" | tail -80 | tee screens/log.txt
 python3 - <<'P'
 # Οι οθόνες και ως κείμενο στο log
 import subprocess,base64
-subprocess.run('montage screens/*.png -tile 6x -geometry 400x+8+8 -quality 72 all.jpg',shell=True)
+subprocess.run('montage screens/*.png -tile 6x -geometry 480x+8+8 -quality 72 all.jpg',shell=True)
 b=base64.b64encode(open('all.jpg','rb').read()).decode()
 for i in range(0,len(b),3000): print('IMG:'+b[i:i+3000])
 P
