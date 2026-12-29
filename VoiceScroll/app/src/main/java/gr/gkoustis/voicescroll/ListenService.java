@@ -52,7 +52,10 @@ public class ListenService extends Service {
                 .setContentText("Πες next, stop ή like").setContentIntent(open).setOngoing(true)
                 .addAction(new Notification.Action.Builder(null, "Κλείσιμο", stop).build()).build();
         try {
-            if (Build.VERSION.SDK_INT >= 30) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
+            boolean cast = i != null && i.hasExtra("data") && Build.VERSION.SDK_INT >= 29;
+            if (Build.VERSION.SDK_INT >= 30) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                    | (cast ? ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION : 0));
+            else if (Build.VERSION.SDK_INT == 29 && cast) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
             else startForeground(1, n);
         } catch (Throwable t) { note("Δεν ξεκίνησε: " + t); stopSelf(); return START_NOT_STICKY; }
         if (running) return START_NOT_STICKY;
@@ -62,6 +65,7 @@ public class ListenService extends Service {
         ScrollService s0 = ScrollService.instance;
         Diag.log("ξεκίνησε να ακούει, υπηρεσία κινήσεων=" + (s0 != null));
         if (s0 != null) s0.say("🎤 Ακούω");
+        startSeparation(i);
         cap.run();
         mic.start(this, Store.echo(this), new Mic.Listener() {
             @Override public void onWord(float[] w, float loud) {
@@ -85,6 +89,7 @@ public class ListenService extends Service {
                 String t = e.hearWindow(w);
                 boolean video = Mic.speakerPlays(ListenService.this);
                 Commands.Cmd c = video ? Commands.inNoise(t) : null;
+                if (c == null && video && separated()) c = Commands.anywhere(t); // το βίντεο έχει αφαιρεθεί
                 if (c == null) { // μία φορά αρκεί, αν μοιάζει με τη δική σου φωνή
                     Commands.Cmd one = Commands.anywhere(t);
                     if (one != null) {
@@ -105,6 +110,31 @@ public class ListenService extends Service {
         return START_NOT_STICKY;
     }
 
+    private android.media.projection.MediaProjection projection;
+    private InnerSound inner;
+    private int lastVolume = -1;
+
+    private void startSeparation(Intent i) {
+        if (Build.VERSION.SDK_INT < 29 || i == null || !i.hasExtra("data")) { Diag.log("χωρίς διαχωρισμό (δεν δόθηκε άδεια)"); return; }
+        try {
+            projection = ((android.media.projection.MediaProjectionManager) getSystemService(MEDIA_PROJECTION_SERVICE))
+                    .getMediaProjection(i.getIntExtra("code", 0), (Intent) i.getParcelableExtra("data"));
+            projection.registerCallback(new android.media.projection.MediaProjection.Callback() {
+                @Override public void onStop() { Diag.log("η άδεια ήχου έληξε"); }
+            }, h);
+            Separator sep = new Separator();
+            inner = new InnerSound(projection, sep);
+            mic.separator = sep;
+            Diag.log("διαχωρισμός: ξεκίνησε");
+        } catch (Throwable t) { Diag.log("διαχωρισμός: απέτυχε " + t); }
+    }
+
+    /** Ο διαχωρισμός έχει κουμπώσει και όντως αφαιρεί τον ήχο του βίντεο. */
+    private boolean separated() {
+        Separator s = mic.separator;
+        return s != null && s.locked() && s.reductionDb() > 5;
+    }
+
     private Commands.Cmd last;
     private long lastAt;
 
@@ -122,7 +152,14 @@ public class ListenService extends Service {
 
     private final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable cap = new Runnable() {
-        @Override public void run() { if (running) { duck(); h.postDelayed(this, 300); } }
+        @Override public void run() { if (!running) return;
+            duck();
+            int v = ((AudioManager) getSystemService(AUDIO_SERVICE)).getStreamVolume(AudioManager.STREAM_MUSIC);
+            Separator s = mic.separator;
+            if (v != lastVolume && s != null) s.levelChanged();
+            lastVolume = v;
+            h.postDelayed(this, 300);
+        }
     };
 
     /** Δεν αφήνει το ηχείο να ανέβει πάνω από τη μέση όσο ακούει. */
@@ -155,6 +192,8 @@ public class ListenService extends Service {
         level = 0;
         h.removeCallbacks(cap);
         mic.stop();
+        if (inner != null) inner.stop();
+        if (projection != null) { try { projection.stop(); } catch (Throwable ignored) { } }
         unduck();
         ScrollService s = ScrollService.instance;
         if (s != null) { s.halt(); s.hidePill(); }

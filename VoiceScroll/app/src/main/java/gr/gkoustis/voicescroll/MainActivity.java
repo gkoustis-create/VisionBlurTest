@@ -223,13 +223,10 @@ public class MainActivity extends Activity {
         final boolean on = ListenService.running;
         title("Tok & Scroll", on ? "Σε ακούει. Πήγαινε στο TikTok." : "Κλειστό");
         button(on ? "Σταμάτα να ακούς" : "Ξεκίνα και άνοιξε το TikTok", on ? RED : ACC, v -> {
-            Intent i = new Intent(this, ListenService.class);
-            if (on) stopService(i);
-            else {
-                if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i);
-                h.postDelayed(this::openTikTok, 700);
-            }
-            h.postDelayed(this::show, 500);
+            if (on) { stopService(new Intent(this, ListenService.class)); h.postDelayed(this::show, 500); }
+            else if (Store.separate(this)) startActivityForResult(((android.media.projection.MediaProjectionManager)
+                    getSystemService(MEDIA_PROJECTION_SERVICE)).createScreenCaptureIntent(), 7);
+            else begin(0, null);
         });
         meter = bar();
 
@@ -237,11 +234,12 @@ public class MainActivity extends Activity {
         add(c, "«next»   επόμενο βίντεο και συνεχίζει μόνο του", 16, Color.WHITE);
         add(c, "«stop»   μένει στο βίντεο", 16, Color.WHITE);
         add(c, "«like»   ένα like στο βίντεο που βλέπεις", 16, Color.WHITE);
-        add(c, "Όταν παίζει ήχος πες τα διπλά: «stop stop», «like like». Το «next» μία φορά.", 15, ACC);
+        add(c, "Στο ξεκίνημα το κινητό ζητάει άδεια εγγραφής: παίρνω μόνο τον ήχο του βίντεο, για να τον αφαιρώ από τη φωνή σου. Τίποτα δεν αποθηκεύεται.", 15, ACC);
 
         LinearLayout o = card();
         slider(o, 2, 30, Store.seconds(this), n -> "Αλλαγή βίντεο κάθε " + n + " δευτ.", n -> Store.p(this).edit().putInt("seconds", n).apply());
         slider(o, 10, 80, Math.round(Store.strict(this) * 100), n -> "Αυστηρότητα φωνής: " + n + "%", n -> Store.p(this).edit().putInt("strict", n).apply());
+        if (Build.VERSION.SDK_INT >= 29) check(o, "Διαχωρισμός φωνής από βίντεο", Store.separate(this), "separate");
         check(o, "Μόνο η δική μου φωνή", Store.lock(this), "lock");
         check(o, "Ένταση βίντεο έως τη μέση όσο ακούει", Store.duck(this), "duck");
         check(o, "Αφαίρεση ήχου του κινητού (δοκιμαστικό)", Store.echo(this), "echo2");
@@ -263,6 +261,19 @@ public class MainActivity extends Activity {
             Store.p(this).edit().putBoolean("enrolled2", false).apply();
             show();
         });
+    }
+
+    @Override protected void onActivityResult(int q, int code, Intent data) {
+        super.onActivityResult(q, code, data);
+        if (q == 7) begin(code, code == RESULT_OK ? data : null);
+    }
+
+    private void begin(int code, Intent data) {
+        Intent i = new Intent(this, ListenService.class);
+        if (data != null) i.putExtra("code", code).putExtra("data", data);
+        if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i);
+        h.postDelayed(this::openTikTok, 700);
+        h.postDelayed(this::show, 500);
     }
 
     private void copyDiag() {

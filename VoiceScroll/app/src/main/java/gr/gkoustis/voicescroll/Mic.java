@@ -22,6 +22,8 @@ final class Mic {
 
     // Οι είσοδοι μικροφώνου έχουν διαφορετική ευαισθησία σε κάθε κινητό
     private static final int[] SOURCES = {MediaRecorder.AudioSource.VOICE_RECOGNITION, MediaRecorder.AudioSource.CAMCORDER, MediaRecorder.AudioSource.MIC};
+    /** Αν υπάρχει, αφαιρεί τον ήχο του κινητού πριν από την αναγνώριση. */
+    volatile Separator separator;
     private volatile int src;
     int source() { return src; }
     /** Δοκιμάζει την επόμενη είσοδο χωρίς να σταματήσει. */
@@ -104,8 +106,11 @@ final class Mic {
                     if (!echo && src != mySrc) return SWITCH;
                     for (int i = 0; i < f.length; i++) f[i] = s[i] / 32768f;
                     for (short v : s) if (v != 0) { anySound = true; break; }
-                    System.arraycopy(f, 0, ring, ((n % (WIN / Segmenter.FRAME)) * Segmenter.FRAME), Segmenter.FRAME);
-                    float[] w = seg.push(f);
+                    Separator sp = separator;
+                    java.util.List<float[]> clean = sp == null ? java.util.Collections.singletonList(f.clone()) : sp.mic(f);
+                    for (float[] g : clean) {
+                    System.arraycopy(g, 0, ring, ((n % (WIN / Segmenter.FRAME)) * Segmenter.FRAME), Segmenter.FRAME);
+                    float[] w = seg.push(g);
                     loudest = Math.max(loudest * 0.97f, seg.level());
                     max = Math.max(max, seg.level()); sum += seg.level();
                     String no = seg.takeReject();
@@ -121,11 +126,14 @@ final class Mic {
                     if (n % 150 == 0) {
                         Diag.log(String.format(java.util.Locale.US, "ήχος 3 δευτ: μέσος %.4f μέγιστος %.4f, ένταση βίντεο %d%s", sum / 150, max,
                                 ((AudioManager) c.getSystemService(Context.AUDIO_SERVICE)).getStreamVolume(AudioManager.STREAM_MUSIC), silenced(rec) ? " ΤΟ ANDROID ΕΚΛΕΙΣΕ ΤΟ ΜΙΚΡΟΦΩΝΟ" : ""));
+                        if (sp != null) Diag.log(String.format(java.util.Locale.US, "διαχωρισμός: ήχος από μέσα %.4f, συγχρονισμός %s (%d ms, %.0f), αφαίρεσε %.1f dB",
+                                sp.refLevel(), sp.locked() ? "ναι" : "όχι", sp.offset() / 16, sp.peak(), sp.reductionDb()));
                         max = 0; sum = 0;
                         if (!fixed && wantEcho && speakerPlays(c) != echo) { Diag.log("άλλαξε η ένταση, αλλάζω πηγή μικροφώνου"); return SWITCH; }
                         if (!anySound) { Diag.log("μόνο σιωπή, αλλάζω πηγή μικροφώνου"); return SILENT; }
                     }
                     if (w != null) l.onWord(w, seg.loudness());
+                    }
                 }
             } catch (Throwable t) {
                 l.onError("Σφάλμα: " + t);
