@@ -69,9 +69,10 @@ public final class Commands {
      * αλλά «stop» και «like» ΔΥΟ φορές, γιατί μόνα τους τα λένε συχνά και τα βίντεο.
      */
     public static Cmd inNoise(String heard) {
-        int n = 0, s = 0, l = 0, near = 0;
+        int n = 0, s = 0, l = 0, near = 0, moves = 0;
         for (String x : clean(heard).split(" ")) {
-            if (x.equals("NEXT") || x.equals("MOVE")) n++;
+            if (x.equals("NEXT")) n++;
+            else if (x.equals("MOVE") && ++moves == 2) n++; // κι αυτό το λένε συχνά τα βίντεο
             else if (x.startsWith("STOP")) s++;
             else if (x.equals("LIKE") || x.equals("LIKED")) l++;
             else if (x.matches("LIGHTS?|LIE|LIFE|LAKE|LINE|LIKELY|BLAKE|SLIGHT|FLIGHT|ALIKE")) near++;
