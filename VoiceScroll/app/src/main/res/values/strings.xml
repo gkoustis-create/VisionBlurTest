@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="service_description">Performs only three voice commands inside TikTok: next (next video), stop (stay on this video) and like (double tap on the video). It does nothing else.</string>
-    <string name="tagline">Scroll TikTok with your voice</string>
+    <string name="service_description">Performs only three voice commands inside TikTok and Instagram: next (next video), stop (stay on this video) and like (double tap on the video). It does nothing else.</string>
+    <string name="tagline">Scroll videos with your voice</string>
     <string name="mic_why">To hear you, it needs the microphone.\n\nYour voice never leaves your phone. The app has no internet access at all.</string>
     <string name="mic_open">Allow microphone</string>
     <string name="learn_title">Teach it your voice</string>
@@ -17,15 +17,15 @@
     <string name="learn_skip">Continue without this</string>
     <string name="access_title">It knows your voice ✓</string>
     <string name="access_sub">One last step</string>
-    <string name="access_why">To scroll and like instead of your finger, it needs the Accessibility permission. It works only inside TikTok.</string>
+    <string name="access_why">To scroll and like instead of your finger, it needs the Accessibility permission. It works only inside TikTok and Instagram.</string>
     <string name="access_1">Tap the button below</string>
     <string name="access_2">Open “Installed apps”</string>
     <string name="access_3">Choose Tok &amp; Scroll and turn it on</string>
     <string name="access_open">Open Accessibility</string>
     <string name="start">Start</string>
     <string name="stop">Turn off</string>
-    <string name="state_off">Tap to open TikTok</string>
-    <string name="state_on">Listening to you</string>
+    <string name="state_off">Tap to start listening</string>
+    <string name="state_on">Listening. Open TikTok or Instagram</string>
     <string name="word_next">next video, then keeps going</string>
     <string name="word_stop">stays on this video</string>
     <string name="word_like">likes the video</string>
@@ -39,11 +39,10 @@
     <string name="relearn_ask">Forget your voice and learn it from the start?</string>
     <string name="yes">Yes</string>
     <string name="no">No</string>
-    <string name="no_tiktok">TikTok is not installed on this phone</string>
     <string name="access_lost">Accessibility was disconnected. Turn it off and on again.</string>
     <string name="mic_problem">The microphone didn\'t open. Try again.</string>
     <string name="pill_listen">🎤 Listening</string>
-    <string name="pill_open">Open TikTok</string>
+    <string name="pill_open">Open TikTok or Instagram</string>
     <string name="pill_live">Live – no like</string>
     <string name="pill_other">🎤 %1$s – different voice</string>
     <string name="note_channel">Voice commands</string>

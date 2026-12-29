@@ -8,12 +8,6 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <!-- Χωρίς αυτό το Android 11+ κρύβει το TikTok και το κουμπί δεν το ανοίγει -->
-    <queries>
-        <package android:name="com.zhiliaoapp.musically" />
-        <package android:name="${tiktokAlt}" />
-    </queries>
-
     <application
         android:allowBackup="false"
         android:label="Tok &amp; Scroll"

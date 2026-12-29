@@ -317,7 +317,6 @@ public class MainActivity extends Activity {
         }
         Intent i = new Intent(this, ListenService.class);
         if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i);
-        h.postDelayed(() -> { if (ListenService.running) openTikTok(); }, 700);
     }
 
     /** Κρυφό, για υποστήριξη: παρατεταμένο πάτημα στον τίτλο. */
@@ -328,17 +327,8 @@ public class MainActivity extends Activity {
                         ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE))
                                 .setPrimaryClip(android.content.ClipData.newPlainText("διάγνωση", Diag.report(this)));
                         android.widget.Toast.makeText(this, "Αντιγράφηκε", android.widget.Toast.LENGTH_LONG).show();
-                    } else if (ScrollService.instance != null) { ScrollService.instance.testScroll(); openTikTok(); }
+                    } else if (ScrollService.instance != null) ScrollService.instance.testScroll();
                 }).show();
-    }
-
-    private void openTikTok() {
-        for (String p : new String[]{"com.zhiliaoapp.musically", "com.ss.android.ugc.trill", BuildConfig.CI_TARGET}) {
-            if (p.isEmpty()) continue;
-            Intent i = getPackageManager().getLaunchIntentForPackage(p);
-            if (i != null) { startActivity(i); return; }
-        }
-        android.widget.Toast.makeText(this, R.string.no_tiktok, android.widget.Toast.LENGTH_LONG).show();
     }
 
     // ------------------------------------------------------------ μικρά εργαλεία εμφάνισης

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="service_description">Εκτελεί μόνο τρεις φωνητικές εντολές μέσα στο TikTok: next (επόμενο βίντεο), stop (μένει στο βίντεο) και like (διπλό πάτημα στο βίντεο). Δεν κάνει τίποτα άλλο.</string>
-    <string name="tagline">Scroll στο TikTok με τη φωνή σου</string>
+    <string name="service_description">Εκτελεί μόνο τρεις φωνητικές εντολές μέσα στο TikTok και στο Instagram: next (επόμενο βίντεο), stop (μένει στο βίντεο) και like (διπλό πάτημα στο βίντεο). Δεν κάνει τίποτα άλλο.</string>
+    <string name="tagline">Scroll στα βίντεο με τη φωνή σου</string>
     <string name="mic_why">Για να σε ακούει χρειάζεται το μικρόφωνο.\n\nΗ φωνή σου δεν φεύγει από το κινητό. Η εφαρμογή δεν έχει καν άδεια για ίντερνετ.</string>
     <string name="mic_open">Άνοιγμα μικροφώνου</string>
     <string name="learn_title">Μάθε της τη φωνή σου</string>
@@ -17,15 +17,15 @@
     <string name="learn_skip">Συνέχεια χωρίς αυτό</string>
     <string name="access_title">Έμαθε τη φωνή σου ✓</string>
     <string name="access_sub">Ένα τελευταίο βήμα</string>
-    <string name="access_why">Για να κάνει scroll και like αντί για το δάχτυλό σου χρειάζεται την άδεια Προσβασιμότητας. Δουλεύει μόνο μέσα στο TikTok.</string>
+    <string name="access_why">Για να κάνει scroll και like αντί για το δάχτυλό σου χρειάζεται την άδεια Προσβασιμότητας. Δουλεύει μόνο μέσα στο TikTok και στο Instagram.</string>
     <string name="access_1">Πάτα το κουμπί από κάτω</string>
     <string name="access_2">Άνοιξε «Εγκατεστημένες εφαρμογές»</string>
     <string name="access_3">Διάλεξε Tok &amp; Scroll και άνοιξέ το</string>
     <string name="access_open">Άνοιγμα Προσβασιμότητας</string>
     <string name="start">Ξεκίνα</string>
     <string name="stop">Κλείσιμο</string>
-    <string name="state_off">Πάτα για να ανοίξει το TikTok</string>
-    <string name="state_on">Σε ακούει</string>
+    <string name="state_off">Πάτα για να σε ακούει</string>
+    <string name="state_on">Σε ακούει. Άνοιξε TikTok ή Instagram</string>
     <string name="word_next">επόμενο βίντεο και συνεχίζει</string>
     <string name="word_stop">μένει στο βίντεο</string>
     <string name="word_like">κάνει like στο βίντεο</string>
@@ -39,11 +39,10 @@
     <string name="relearn_ask">Να ξεχάσει τη φωνή σου και να τη μάθει από την αρχή;</string>
     <string name="yes">Ναι</string>
     <string name="no">Όχι</string>
-    <string name="no_tiktok">Το TikTok δεν είναι εγκατεστημένο στο κινητό</string>
     <string name="access_lost">Η Προσβασιμότητα αποσυνδέθηκε. Κλείσε την και άνοιξέ την ξανά.</string>
     <string name="mic_problem">Το μικρόφωνο δεν άνοιξε. Δοκίμασε ξανά.</string>
     <string name="pill_listen">🎤 Ακούω</string>
-    <string name="pill_open">Άνοιξε το TikTok</string>
+    <string name="pill_open">Άνοιξε TikTok ή Instagram</string>
     <string name="pill_live">Είναι live – χωρίς like</string>
     <string name="pill_other">🎤 %1$s – άλλη φωνή</string>
     <string name="note_channel">Φωνητικές εντολές</string>

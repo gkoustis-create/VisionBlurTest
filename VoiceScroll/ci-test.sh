@@ -30,9 +30,10 @@ access; open 6; access; sleep 3; shot 4-en
 P=$(at 'More time'); adb shell input tap $P; sleep 1; adb shell input tap $P; sleep 1; shot 4b-en
 P=$(at 'Less time'); adb shell input tap $P; adb shell input tap $P; sleep 1
 adb shell input tap $(at Start); sleep 9
+adb shell dumpsys activity activities | grep -m1 -E 'ResumedActivity' | tee screens/front.txt
 adb shell dumpsys activity services $A | grep -E "isForeground|ServiceRecord" | tee screens/services.txt
 adb shell am start -W -n $A/.MainActivity; sleep 3; shot 5-en
-P=$(at 'Tok .*Scroll'); adb shell input swipe $P $P 1300; sleep 2; adb shell input tap $(at 'Δοκιμή scroll χωρίς φωνή'); sleep 14; shot 8-faketok
+P=$(at 'Tok .*Scroll'); adb shell input swipe $P $P 1300; sleep 2; adb shell input tap $(at 'Δοκιμή scroll χωρίς φωνή'); sleep 1; adb shell am start -n gr.gkoustis.faketok/.Main; sleep 13; shot 8-faketok
 adb logcat -d | grep -E "FAKETOK|VS_DIAG" | tail -40
 adb shell am start -W -n $A/.MainActivity; sleep 2; adb shell input tap $(at 'Turn off'); sleep 3
 adb shell dumpsys activity services $A | grep -c "isForeground=true" | tee screens/off.txt
@@ -50,6 +51,7 @@ for i in range(0,len(b),3000): print('IMG:'+b[i:i+3000])
 P
 grep -q "^OK (" screens/test.txt || exit 1
 grep -q "isForeground=true" screens/services.txt || exit 1
+grep -q "$A" screens/front.txt || exit 1 # το κουμπί δεν ανοίγει άλλη εφαρμογή
 [ "$(cat screens/off.txt)" = 0 ] || exit 1
 if grep -q "FATAL EXCEPTION" screens/log.txt; then exit 1; fi
 [ $(adb logcat -d | grep -cE 'FAKETOK (scroll|stuck)') = 1 ] || exit 1

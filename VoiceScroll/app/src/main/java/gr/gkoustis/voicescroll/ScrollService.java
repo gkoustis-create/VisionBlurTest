@@ -23,10 +23,10 @@ import java.util.Locale;
 import java.util.Random;
 import java.util.Set;
 
-/** Κλειδωμένο σε τρεις κινήσεις: επόμενο βίντεο, στάση, ένα like. Μόνο μέσα στο TikTok. */
+/** Κλειδωμένο σε τρεις κινήσεις: επόμενο βίντεο, στάση, ένα like. Μόνο μέσα στο TikTok και στο Instagram. */
 public class ScrollService extends AccessibilityService {
     static volatile ScrollService instance;
-    private static final Set<String> TIKTOK = new HashSet<>(Arrays.asList("com.zhiliaoapp.musically", "com.ss.android.ugc.trill", BuildConfig.CI_TARGET));
+    private static final Set<String> APPS = new HashSet<>(Arrays.asList("com.zhiliaoapp.musically", "com.ss.android.ugc.trill", "com.instagram.android", BuildConfig.CI_TARGET));
 
     private final Handler h = new Handler(Looper.getMainLooper());
     private final Random rnd = new Random();
@@ -43,7 +43,7 @@ public class ScrollService extends AccessibilityService {
                 return;
             }
             if (held > 0) Diag.log("περίμενε " + held * 500 + " ms γιατί μιλούσες");
-            if (inTikTok()) swipeNext();
+            if (inApp()) swipeNext();
             schedule();
         }
     };
@@ -62,7 +62,7 @@ public class ScrollService extends AccessibilityService {
             if (c == Commands.Cmd.STOP) { halt(); say("⏸  STOP"); Diag.log("εντολή STOP"); return; } // πρώτα σταματάει
             String f = front();
             Diag.log("εντολή " + c + ", μπροστά είναι " + f);
-            if (!TIKTOK.contains(f) || f.isEmpty()) { say(getString(R.string.pill_open)); return; }
+            if (!APPS.contains(f) || f.isEmpty()) { say(getString(R.string.pill_open)); return; }
             if (c == Commands.Cmd.NEXT) {
                 scrolling = true;
                 say("▼  NEXT");
@@ -92,9 +92,9 @@ public class ScrollService extends AccessibilityService {
         return r == null ? "άγνωστο" : String.valueOf(r.getPackageName());
     }
 
-    private boolean inTikTok() {
+    private boolean inApp() {
         String f = front();
-        return !f.isEmpty() && TIKTOK.contains(f);
+        return !f.isEmpty() && APPS.contains(f);
     }
 
     private void send(GestureDescription g, final String what) {
