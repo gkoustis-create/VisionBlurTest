@@ -52,12 +52,14 @@ public final class Commands {
      * αλλά «stop» και «like» ΔΥΟ φορές, γιατί μόνα τους τα λένε συχνά και τα βίντεο.
      */
     public static Cmd inNoise(String heard) {
-        int n = 0, s = 0, l = 0;
+        int n = 0, s = 0, l = 0, near = 0;
         for (String x : clean(heard).split(" ")) {
             if (x.equals("NEXT")) n++;
             else if (x.startsWith("STOP")) s++;
             else if (x.equals("LIKE") || x.equals("LIKED")) l++;
+            else if (x.matches("LIGHTS?|LIE|LIFE|LAKE|LINE|LIKELY|BLAKE|SLIGHT|FLIGHT|ALIKE")) near++;
         }
+        if (l == 1 && near > 0) l = 2; // το δεύτερο «like» παραμορφωμένο από τον ήχο
         int kinds = (n > 0 ? 1 : 0) + (s > 1 ? 1 : 0) + (l > 1 ? 1 : 0);
         if (kinds != 1) return null;
         return n > 0 ? Cmd.NEXT : s > 1 ? Cmd.STOP : Cmd.LIKE;
