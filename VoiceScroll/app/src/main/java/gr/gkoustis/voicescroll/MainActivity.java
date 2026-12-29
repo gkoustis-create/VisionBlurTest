@@ -37,6 +37,16 @@ public class MainActivity extends Activity {
     private Mic mic;                  // μόνο για την εκμάθηση
     private Store.Voice learning;
     private int step, count, fails;
+    private long okAt;
+    /** Αν δεν σε πιάνει για 7 δευτερόλεπτα, δοκιμάζει άλλη είσοδο μικροφώνου. */
+    private final Runnable tryOther = new Runnable() {
+        @Override public void run() {
+            if (mic == null) return;
+            mic.nextSource();
+            if (feedback != null) feedback.setText("Δοκιμάζω άλλο μικρόφωνο, ξαναπές το");
+            h.postDelayed(this, 7000);
+        }
+    };
     private TextView big, dots, feedback, history;
     private ProgressBar meter;
     private boolean askedMic = false;
@@ -122,7 +132,9 @@ public class MainActivity extends Activity {
         feedback = text("Ετοιμάζομαι…", 17, DIM, false);
         feedback.setGravity(Gravity.CENTER);
         feedback.setPadding(0, dp(18), 0, 0);
-        step = 0; count = 0;
+        button("Προσπέρασε την εκμάθηση", CARD, v -> { Store.saveVoice(this, new Store.Voice()); show(); });
+        button("Αντιγραφή διάγνωσης", CARD, v -> copyDiag());
+        step = 0; count = 0; fails = 0; okAt = 0;
         learning = new Store.Voice();
         prompt();
         final Mic m = new Mic();
@@ -133,11 +145,19 @@ public class MainActivity extends Activity {
             h.post(() -> {
                 if (mic != m) return;
                 feedback.setText("Σε ακούω");
+                h.removeCallbacks(tryOther);
+                h.postDelayed(tryOther, 9000);
                 m.start(this, Store.echo(this), new Mic.Listener() {
                     @Override public void onWord(float[] w, float loud) {
                         final String t = Commands.clean(e.hear(w));
                         final float[] p = e.print(w);
                         h.post(() -> { if (mic == m) learned(t, p); });
+                    }
+                    @Override public void onWindow(float[] w) {
+                        final Commands.Cmd c = Commands.anywhere(e.hearWindow(w));
+                        if (c == null) return;
+                        final float[] p = e.printLoudest(w);
+                        h.post(() -> { if (mic == m && step < ORDER.length && c == ORDER[step]) learned(c.name(), p); });
                     }
                     @Override public void onLevel(float l) { h.post(() -> { if (mic == m && meter != null) meter.setProgress(bar(l)); }); }
                     @Override public void onError(String s) { h.post(() -> { if (mic == m) feedback.setText(s); }); }
@@ -154,7 +174,8 @@ public class MainActivity extends Activity {
     }
 
     private void learned(String heard, float[] print) {
-        if (step >= ORDER.length) return;
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (step >= ORDER.length || now - okAt < 1900) return; // η ίδια λέξη ακούγεται και από τους δύο ελέγχους
         Commands.Cmd want = ORDER[step], got = Commands.match(heard);
         // Θέλουμε καθαρή ηχογράφηση· μόνο αν δυσκολεύεται πολύ δέχεται και μια άγνωστη γραφή
         if (got != want && (got != null || heard.length() < 3 || ++fails < 4)) {
@@ -165,7 +186,11 @@ public class MainActivity extends Activity {
             feedback.setText("Μοιάζει με το «" + k.name().toLowerCase(Locale.ROOT) + "», ξαναπές το");
             return;
         }
-        fails = 0;
+        fails = 0; okAt = now;
+        Store.p(this).edit().putInt("source", mic.source()).apply();
+        Diag.log("εκμάθηση: " + want + " με είσοδο " + (mic.source() + 1));
+        h.removeCallbacks(tryOther);
+        h.postDelayed(tryOther, 9000);
         learning.alias.get(want).add(heard);
         learning.prints.get(want).add(print);
         feedback.setText("Ωραία!");
@@ -177,6 +202,7 @@ public class MainActivity extends Activity {
     }
 
     private void stopLearning() {
+        h.removeCallbacks(tryOther);
         Mic m = mic;
         mic = null;
         if (m != null) m.stop();
@@ -217,18 +243,14 @@ public class MainActivity extends Activity {
         slider(o, 2, 30, Store.seconds(this), n -> "Αλλαγή βίντεο κάθε " + n + " δευτ.", n -> Store.p(this).edit().putInt("seconds", n).apply());
         slider(o, 10, 80, Math.round(Store.strict(this) * 100), n -> "Αυστηρότητα φωνής: " + n + "%", n -> Store.p(this).edit().putInt("strict", n).apply());
         check(o, "Μόνο η δική μου φωνή", Store.lock(this), "lock");
-        check(o, "Χαμήλωμα βίντεο όσο ακούει", Store.duck(this), "duck");
+        check(o, "Ένταση βίντεο έως τη μέση όσο ακούει", Store.duck(this), "duck");
         check(o, "Αφαίρεση ήχου του κινητού (δοκιμαστικό)", Store.echo(this), "echo2");
 
         LinearLayout l = card();
         add(l, "Τι άκουσε", 14, DIM);
         history = add(l, ListenService.history(), 15, Color.WHITE);
 
-        button("Αντιγραφή διάγνωσης", ACC, v -> {
-            android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-            cm.setPrimaryClip(android.content.ClipData.newPlainText("διάγνωση", Diag.report(this)));
-            android.widget.Toast.makeText(this, "Αντιγράφηκε. Κόλλησέ το στη συζήτηση.", android.widget.Toast.LENGTH_LONG).show();
-        });
+        button("Αντιγραφή διάγνωσης", ACC, v -> copyDiag());
         button("Δοκιμή scroll χωρίς φωνή", CARD, v -> {
             ScrollService s = ScrollService.instance;
             if (s == null) { Diag.log("δοκιμή: η Προσβασιμότητα ΔΕΝ είναι συνδεδεμένη"); android.widget.Toast.makeText(this, "Η Προσβασιμότητα δεν είναι συνδεδεμένη. Κλείσε την και άνοιξέ την ξανά.", android.widget.Toast.LENGTH_LONG).show(); return; }
@@ -243,6 +265,12 @@ public class MainActivity extends Activity {
         });
     }
 
+    private void copyDiag() {
+        android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        cm.setPrimaryClip(android.content.ClipData.newPlainText("διάγνωση", Diag.report(this)));
+        android.widget.Toast.makeText(this, "Αντιγράφηκε. Κόλλησέ το στη συζήτηση.", android.widget.Toast.LENGTH_LONG).show();
+    }
+
     private void openTikTok() {
         for (String p : new String[]{"com.zhiliaoapp.musically", "com.ss.android.ugc.trill", BuildConfig.CI_TARGET}) {
             if (p.isEmpty()) continue;
@@ -254,7 +282,7 @@ public class MainActivity extends Activity {
     // ------------------------------------------------------------ μικρά εργαλεία εμφάνισης
 
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
-    private static int bar(float l) { return (int) Math.max(0, Math.min(100, 100 + 20 * Math.log10(l + 1e-6) * 1.6)); }
+    private static int bar(float l) { return (int) Math.max(0, Math.min(100, 100 + 20 * Math.log10(l * 4 + 1e-6) * 1.6)); }
 
     private void title(String a, String b) {
         text(a, 28, Color.WHITE, true);

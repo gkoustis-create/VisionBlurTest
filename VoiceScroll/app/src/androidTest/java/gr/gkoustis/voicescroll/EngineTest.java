@@ -105,4 +105,23 @@ public class EngineTest {
         assertEquals(Arrays.asList(Commands.Cmd.NEXT, Commands.Cmd.STOP), got.subList(0, Math.min(2, got.size())));
         assertTrue(stream("video.wav").isEmpty());
     }
+
+    /** Η εκμάθηση πρέπει να πιάνει τις λέξεις και με θόρυβο γύρω, χωρίς παύσεις. */
+    @Test public void learnsInNoise() throws Exception {
+        InputStream in = InstrumentationRegistry.getInstrumentation().getContext().getAssets().open("noisy.wav");
+        ByteArrayOutputStream o = new ByteArrayOutputStream();
+        byte[] b = new byte[8192];
+        for (int r; (r = in.read(b)) > 0; ) o.write(b, 0, r);
+        byte[] a = o.toByteArray();
+        Engine e = Engine.get(InstrumentationRegistry.getInstrumentation().getTargetContext());
+        Set<Commands.Cmd> got = new HashSet<>();
+        for (int i = 44; i + 48000 <= a.length; i += 16000) {
+            float[] x = new float[24000];
+            for (int j = 0; j < x.length; j++) x[j] = (short) ((a[i + 2 * j] & 255) | (a[i + 2 * j + 1] << 8)) / 32768f * 0.02f;
+            Commands.Cmd c = Commands.anywhere(e.hearWindow(x));
+            if (c != null) { got.add(c); assertTrue(e.printLoudest(x).length > 0); }
+        }
+        Log.i("VS_TEST", "noisy learning " + got);
+        assertEquals(3, got.size());
+    }
 }

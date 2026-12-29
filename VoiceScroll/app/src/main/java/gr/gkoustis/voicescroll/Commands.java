@@ -47,6 +47,18 @@ public final class Commands {
         return found;
     }
 
+    /** Η μοναδική εντολή που υπάρχει κάπου μέσα στο κείμενο, αλλιώς null. */
+    public static Cmd anywhere(String heard) {
+        Cmd found = null;
+        for (String x : clean(heard).split(" ")) {
+            Cmd c = one(x);
+            if (c == null) continue;
+            if (found != null && found != c) return null;
+            found = c;
+        }
+        return found;
+    }
+
     /**
      * Μέσα σε ήχο βίντεο, όπου η λέξη δεν ακούγεται μόνη της. Εδώ θέλει «next» μία φορά,
      * αλλά «stop» και «like» ΔΥΟ φορές, γιατί μόνα τους τα λένε συχνά και τα βίντεο.

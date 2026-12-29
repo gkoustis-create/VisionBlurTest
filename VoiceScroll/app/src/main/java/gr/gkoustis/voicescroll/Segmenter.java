@@ -17,7 +17,7 @@ public class Segmenter {
     public volatile float ratio = 1.8f;           // πόσο πιο δυνατά από το περιβάλλον
     /** Πόσο πέφτει ο ήχος γύρω από τη λέξη. */
     public volatile float[] drops = {0.35f};
-    public volatile float minLevel = 0.0016f;
+    public volatile float minLevel = 0.0004f;
 
     private final float[] rms = new float[H];
     private final float[] ring = new float[FRAME * H];

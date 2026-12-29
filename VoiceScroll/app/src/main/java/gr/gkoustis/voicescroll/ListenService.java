@@ -62,7 +62,7 @@ public class ListenService extends Service {
         ScrollService s0 = ScrollService.instance;
         Diag.log("ξεκίνησε να ακούει, υπηρεσία κινήσεων=" + (s0 != null));
         if (s0 != null) s0.say("🎤 Ακούω");
-        duck();
+        cap.run();
         mic.start(this, Store.echo(this), new Mic.Listener() {
             @Override public void onWord(float[] w, float loud) {
                 Judge.Verdict v = Judge.judge(Engine.get(ListenService.this), voice, Store.lock(ListenService.this),
@@ -81,11 +81,23 @@ public class ListenService extends Service {
                 else if (v.accepted) note("Η Προσβασιμότητα είναι κλειστή");
             }
             @Override public void onWindow(float[] w) {
-                if (!Mic.speakerPlays(ListenService.this)) return; // σε ησυχία αρκεί ο κανονικός έλεγχος με τη φωνή σου
-                Commands.Cmd c = Commands.inNoise(Engine.get(ListenService.this).hearWindow(w));
+                Engine e = Engine.get(ListenService.this);
+                String t = e.hearWindow(w);
+                boolean video = Mic.speakerPlays(ListenService.this);
+                Commands.Cmd c = video ? Commands.inNoise(t) : null;
+                if (c == null) { // μία φορά αρκεί, αν μοιάζει με τη δική σου φωνή
+                    Commands.Cmd one = Commands.anywhere(t);
+                    if (one != null) {
+                        float like = Engine.best(e.printLoudest(w), voice.prints.get(one));
+                        float need = video ? 0.40f : Store.strict(ListenService.this) * 0.6f;
+                        boolean open = !video && (!Store.lock(ListenService.this) || voice.prints.get(one).isEmpty());
+                        Diag.log(String.format(java.util.Locale.US, "%s σε συνεχή ήχο, ομοιότητα %.2f, όριο %.2f", one, like, need));
+                        if (open || like >= need) c = one;
+                    }
+                }
                 ScrollService s = ScrollService.instance;
                 if (c == null || !running || s == null) return;
-                if (fire(s, c)) note(c + " ✓ (μέσα σε ήχο)");
+                if (fire(s, c)) note(c + " ✓");
             }
             @Override public void onLevel(float l) { level = l; }
             @Override public void onError(String m) { note(m); stopSelf(); }
@@ -108,16 +120,23 @@ public class ListenService extends Service {
     // --- χαμήλωμα του βίντεο όσο ακούει· στο κλείσιμο επιστρέφει όπως ήταν
     private int before = -1, set = -1;
 
+    private final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable cap = new Runnable() {
+        @Override public void run() { if (running) { duck(); h.postDelayed(this, 300); } }
+    };
+
+    /** Δεν αφήνει το ηχείο να ανέβει πάνω από τη μέση όσο ακούει. */
     private void duck() {
         if (!Store.duck(this) || !Mic.speakerPlays(this)) return;
         AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
         int now = am.getStreamVolume(AudioManager.STREAM_MUSIC);
-        int low = Math.max(1, Math.round(am.getStreamMaxVolume(AudioManager.STREAM_MUSIC) * 0.27f));
+        int low = Math.max(1, Math.round(am.getStreamMaxVolume(AudioManager.STREAM_MUSIC) * 0.5f - 0.01f));
         if (now <= low) return;
         try {
             am.setStreamVolume(AudioManager.STREAM_MUSIC, low, 0);
-            before = now; set = low;
-            Diag.log("χαμήλωσα το βίντεο από " + now + " σε " + low);
+            if (before < 0) before = now;
+            set = low;
+            Diag.log("όριο έντασης: από " + now + " σε " + low);
         } catch (Throwable t) { Diag.log("δεν χαμήλωσε ο ήχος: " + t); }
     }
 
@@ -134,6 +153,7 @@ public class ListenService extends Service {
         if (running) { try { unregisterReceiver(screenOff); } catch (Throwable ignored) { } }
         running = false;
         level = 0;
+        h.removeCallbacks(cap);
         mic.stop();
         unduck();
         ScrollService s = ScrollService.instance;

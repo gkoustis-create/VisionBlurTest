@@ -22,6 +22,8 @@ adb shell settings put secure enabled_accessibility_services $A/$A.ScrollService
 adb shell am start -W -n $A/.MainActivity; sleep 4; shot 4-main
 XY='160 180' # το κουμπί «Ξεκίνα» στην οθόνη 320x640 του εικονικού κινητού
 adb shell input tap $XY; sleep 5; shot 5-listening
+adb shell cmd media_session volume --stream 3 --set 15; sleep 2
+adb shell cmd media_session volume --stream 3 --get
 adb shell am start -W -n $A/.MainActivity; sleep 3; adb shell input swipe 160 500 160 100; sleep 2; shot 6-bottom
 adb shell dumpsys activity services $A | grep -E "isForeground|ServiceRecord" | tee screens/services.txt
 adb logcat -d | grep -E "VS_TEST|FATAL EXCEPTION|AndroidRuntime|$A" | tail -80 | tee screens/log.txt
@@ -40,3 +42,4 @@ grep -q "isForeground=true" screens/services.txt || exit 1
 if grep -q "FATAL EXCEPTION" screens/log.txt; then exit 1; fi
 adb logcat -d | grep -q 'FAKETOK scroll' || exit 1
 adb logcat -d | grep -q 'FAKETOK doubletap' || exit 1
+adb logcat -d | grep -q 'όριο έντασης: από 15 σε 7' || exit 1

@@ -59,6 +59,18 @@ final class Engine {
         return hear(x);
     }
 
+    /** Αποτύπωμα από το πιο δυνατό σημείο ενός κομματιού συνεχόμενου ήχου. */
+    float[] printLoudest(float[] w) {
+        int f = Segmenter.FRAME, pk = 0;
+        double best = -1;
+        for (int i = 0; i + f <= w.length; i += f) {
+            double e = 0;
+            for (int j = 0; j < f; j++) e += w[i + j] * w[i + j];
+            if (e > best) { best = e; pk = i; }
+        }
+        return print(java.util.Arrays.copyOfRange(w, Math.max(0, pk - 7200), Math.min(w.length, pk + 7200)));
+    }
+
     synchronized float[] print(float[] w) {
         int times = w.length < Segmenter.RATE ? 3 : 1;
         float[] x = new float[w.length * times];
