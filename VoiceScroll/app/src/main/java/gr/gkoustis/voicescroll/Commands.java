@@ -3,12 +3,16 @@ package gr.gkoustis.voicescroll;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
-/** Οι ΤΡΕΙΣ μόνο εντολές της εφαρμογής. Ό,τι άλλο ακουστεί, αγνοείται. */
+/** Οι ΤΡΕΙΣ μόνο κινήσεις της εφαρμογής. Ό,τι άλλο ακουστεί, αγνοείται. */
 public final class Commands {
-    public enum Cmd { NEXT, STOP, LIKE }
+    public enum Cmd { NEXT, MOVE, STOP, LIKE;
+        /** Το «next» και το «move» κάνουν την ίδια κίνηση. */
+        public Cmd action() { return this == MOVE ? NEXT : this; }
+    }
 
     // Πώς γράφει η μηχανή την κάθε λέξη, ανάλογα με την προφορά
     private static final Pattern NEXT = Pattern.compile("NEXT\\w*|NECKS?|NEST|NETS?|EXIT|TEXTS?|CONNECTS?");
+    private static final Pattern MOVE = Pattern.compile("MOVE[SD]?|MOVIES?|MOVING|MOO|REMOVE|GROOVE");
     private static final Pattern STOP = Pattern.compile("STOP\\w*|STEP|STUFF|SOP|STUB|STAPH?|STOUT");
     private static final Pattern LIKE = Pattern.compile("LIKE[SD]?|LIGHT|LAKE|BLAKE|FLAKE|LIFE|LICK|LYKE|ALIKE");
 
@@ -26,6 +30,7 @@ public final class Commands {
 
     private static Cmd one(String w) {
         if (NEXT.matcher(w).matches()) return Cmd.NEXT;
+        if (MOVE.matcher(w).matches()) return Cmd.MOVE;
         if (STOP.matcher(w).matches()) return Cmd.STOP;
         if (LIKE.matcher(w).matches()) return Cmd.LIKE;
         return null;
@@ -66,7 +71,7 @@ public final class Commands {
     public static Cmd inNoise(String heard) {
         int n = 0, s = 0, l = 0, near = 0;
         for (String x : clean(heard).split(" ")) {
-            if (x.equals("NEXT")) n++;
+            if (x.equals("NEXT") || x.equals("MOVE")) n++;
             else if (x.startsWith("STOP")) s++;
             else if (x.equals("LIKE") || x.equals("LIKED")) l++;
             else if (x.matches("LIGHTS?|LIE|LIFE|LAKE|LINE|LIKELY|BLAKE|SLIGHT|FLIGHT|ALIKE")) near++;

@@ -57,10 +57,15 @@ final class Mic {
     static boolean speakerPlays(Context c) {
         AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
         if (am.getStreamVolume(AudioManager.STREAM_MUSIC) == 0) return false;
+        // Ένα ρολόι ή ακουστικό μπορεί να είναι συνδεδεμένο χωρίς να παίζει εκεί ο ήχος: μετράει πού παίζει τώρα
+        try {
+            android.media.MediaRouter.RouteInfo r = ((android.media.MediaRouter) c.getApplicationContext().getSystemService(Context.MEDIA_ROUTER_SERVICE))
+                    .getSelectedRoute(android.media.MediaRouter.ROUTE_TYPE_LIVE_AUDIO);
+            if (r != null && r.getDeviceType() == android.media.MediaRouter.RouteInfo.DEVICE_TYPE_BLUETOOTH) return false;
+        } catch (Throwable ignored) { }
         for (AudioDeviceInfo d : am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
             int t = d.getType();
-            if (t == AudioDeviceInfo.TYPE_WIRED_HEADPHONES || t == AudioDeviceInfo.TYPE_WIRED_HEADSET
-                    || t == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || t == AudioDeviceInfo.TYPE_USB_HEADSET) return false;
+            if (t == AudioDeviceInfo.TYPE_WIRED_HEADPHONES || t == AudioDeviceInfo.TYPE_WIRED_HEADSET || t == AudioDeviceInfo.TYPE_USB_HEADSET) return false;
         }
         return true;
     }

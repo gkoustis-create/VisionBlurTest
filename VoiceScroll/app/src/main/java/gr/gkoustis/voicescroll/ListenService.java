@@ -49,7 +49,7 @@ public class ListenService extends Service {
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
         PendingIntent stop = PendingIntent.getService(this, 1, new Intent(this, ListenService.class).setAction("stop"), PendingIntent.FLAG_IMMUTABLE);
         Notification n = b.setSmallIcon(android.R.drawable.ic_btn_speak_now).setContentTitle("Το Tok & Scroll ακούει")
-                .setContentText("Πες next, stop ή like").setContentIntent(open).setOngoing(true)
+                .setContentText("Πες next ή move, stop, like").setContentIntent(open).setOngoing(true)
                 .addAction(new Notification.Action.Builder(null, "Κλείσιμο", stop).build()).build();
         try {
             boolean cast = i != null && i.hasExtra("data") && Build.VERSION.SDK_INT >= 29;
@@ -87,19 +87,12 @@ public class ListenService extends Service {
             @Override public void onWindow(float[] w) {
                 Engine e = Engine.get(ListenService.this);
                 String t = e.hearWindow(w);
-                boolean video = Mic.speakerPlays(ListenService.this);
-                Commands.Cmd c = video ? Commands.inNoise(t) : null;
-                if (c == null && video && separated()) c = Commands.anywhere(t); // το βίντεο έχει αφαιρεθεί
-                if (c == null) { // μία φορά αρκεί, αν μοιάζει με τη δική σου φωνή
-                    Commands.Cmd one = Commands.anywhere(t);
-                    if (one != null) {
-                        float like = Engine.best(e.printLoudest(w), voice.prints.get(one));
-                        float need = video ? 0.40f : Store.strict(ListenService.this) * 0.6f;
-                        boolean open = !video && (!Store.lock(ListenService.this) || voice.prints.get(one).isEmpty());
-                        Diag.log(String.format(java.util.Locale.US, "%s σε συνεχή ήχο, ομοιότητα %.2f, όριο %.2f", one, like, need));
-                        if (open || like >= need) c = one;
-                    }
-                }
+                Commands.Cmd c = Commands.anywhere(t);
+                if (c != null && Store.lock(ListenService.this) && !voice.prints.get(c).isEmpty()) {
+                    float like = Engine.best(e.printLoudest(w), voice.prints.get(c)), need = Store.strict(ListenService.this);
+                    if (!recent(c)) Diag.log(String.format(java.util.Locale.US, "%s σε συνεχή ήχο, ομοιότητα %.2f, όριο %.2f", c, like, need));
+                    if (like < need) c = null;
+                } else if (Mic.speakerPlays(ListenService.this) && !separated()) c = Commands.inNoise(t); // χωρίς κλείδωμα, πιο αυστηρά
                 ScrollService s = ScrollService.instance;
                 if (c == null || !running || s == null) return;
                 if (fire(s, c)) note(c + " ✓");
@@ -138,10 +131,13 @@ public class ListenService extends Service {
     private Commands.Cmd last;
     private long lastAt;
 
+    private boolean recent(Commands.Cmd c) { return c.action() == last && android.os.SystemClock.elapsedRealtime() - lastAt < 2200; }
+
     /** Η ίδια εντολή ακούγεται και από τους δύο ελέγχους· εκτελείται μία φορά. */
-    private boolean fire(ScrollService s, Commands.Cmd c) {
+    private boolean fire(ScrollService s, Commands.Cmd said) {
+        Commands.Cmd c = said.action();
+        if (recent(c)) return false;
         long now = android.os.SystemClock.elapsedRealtime();
-        if (c == last && now - lastAt < 2200) return false;
         last = c; lastAt = now;
         s.command(c);
         return true;

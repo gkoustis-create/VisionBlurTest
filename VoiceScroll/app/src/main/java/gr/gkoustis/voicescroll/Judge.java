@@ -21,15 +21,8 @@ final class Judge {
         // Ξένη λέξη: σβήνεται αμέσως, δεν γράφεται και δεν δείχνεται πουθενά
         if (r.cmd == null) { r.text = ""; return r; }
         r.score = Engine.best(e.print(word), v.prints.get(r.cmd));
-        r.need = threshold(strict, loudness);
+        r.need = strict;
         r.accepted = !lock || v.prints.get(r.cmd).isEmpty() || r.score >= r.need;
         return r;
-    }
-
-    /** Όταν παίζει ήχος από πίσω το αποτύπωμα «θολώνει», οπότε ο έλεγχος χαλαρώνει ανάλογα. */
-    static float threshold(float strict, float loudness) {
-        double db = 20 * Math.log10(Math.max(1, loudness));
-        double k = Math.max(0, Math.min(1, (db - 14) / 10));
-        return (float) (strict * (0.45 + 0.55 * k));
     }
 }

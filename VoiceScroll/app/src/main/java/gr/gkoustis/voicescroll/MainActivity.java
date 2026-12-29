@@ -29,7 +29,9 @@ import java.util.function.IntFunction;
 
 public class MainActivity extends Activity {
     private static final int BG = 0xFF101418, CARD = 0xFF1B2229, ACC = 0xFF2EC4A6, RED = 0xFFE5484D, DIM = 0xFF9BA7B0;
-    private static final Commands.Cmd[] ORDER = {Commands.Cmd.NEXT, Commands.Cmd.STOP, Commands.Cmd.LIKE};
+    private static final Commands.Cmd[] ALL = {Commands.Cmd.NEXT, Commands.Cmd.MOVE, Commands.Cmd.STOP, Commands.Cmd.LIKE};
+    /** Μόνο όσες λέξεις δεν έχει μάθει ακόμα. */
+    private Commands.Cmd[] ORDER = ALL;
     private static final int TIMES = 3;
 
     private final Handler h = new Handler(Looper.getMainLooper());
@@ -132,10 +134,14 @@ public class MainActivity extends Activity {
         feedback = text("Ετοιμάζομαι…", 17, DIM, false);
         feedback.setGravity(Gravity.CENTER);
         feedback.setPadding(0, dp(18), 0, 0);
-        button("Προσπέρασε την εκμάθηση", CARD, v -> { Store.saveVoice(this, new Store.Voice()); show(); });
+        button("Προσπέρασε την εκμάθηση", CARD, v -> { Store.saveVoice(this, learning); show(); });
         button("Αντιγραφή διάγνωσης", CARD, v -> copyDiag());
         step = 0; count = 0; fails = 0; okAt = 0;
-        learning = new Store.Voice();
+        learning = Store.loadVoice(this);
+        java.util.List<Commands.Cmd> todo = new java.util.ArrayList<>();
+        for (Commands.Cmd k : ALL) if (learning.prints.get(k).isEmpty()) todo.add(k);
+        if (todo.isEmpty()) todo.addAll(java.util.Arrays.asList(ALL));
+        ORDER = todo.toArray(new Commands.Cmd[0]);
         prompt();
         final Mic m = new Mic();
         mic = m;
@@ -231,17 +237,17 @@ public class MainActivity extends Activity {
         meter = bar();
 
         LinearLayout c = card();
-        add(c, "«next»   επόμενο βίντεο και συνεχίζει μόνο του", 16, Color.WHITE);
+        add(c, "«next» ή «move»   επόμενο βίντεο και συνεχίζει μόνο του", 16, Color.WHITE);
         add(c, "«stop»   μένει στο βίντεο", 16, Color.WHITE);
         add(c, "«like»   ένα like στο βίντεο που βλέπεις", 16, Color.WHITE);
         add(c, "Στο ξεκίνημα το κινητό ζητάει άδεια εγγραφής: παίρνω μόνο τον ήχο του βίντεο, για να τον αφαιρώ από τη φωνή σου. Τίποτα δεν αποθηκεύεται.", 15, ACC);
 
         LinearLayout o = card();
         slider(o, 2, 30, Store.seconds(this), n -> "Αλλαγή βίντεο κάθε " + n + " δευτ.", n -> Store.p(this).edit().putInt("seconds", n).apply());
-        slider(o, 10, 80, Math.round(Store.strict(this) * 100), n -> "Αυστηρότητα φωνής: " + n + "%", n -> Store.p(this).edit().putInt("strict", n).apply());
+        slider(o, 10, 80, Math.round(Store.strict(this) * 100), n -> "Αυστηρότητα φωνής: " + n + "%", n -> Store.p(this).edit().putInt("strict2", n).apply());
         if (Build.VERSION.SDK_INT >= 29) check(o, "Διαχωρισμός φωνής από βίντεο", Store.separate(this), "separate");
         check(o, "Μόνο η δική μου φωνή", Store.lock(this), "lock");
-        check(o, "Ένταση βίντεο έως τη μέση όσο ακούει", Store.duck(this), "duck");
+        check(o, "Ένταση βίντεο έως τη μέση όσο ακούει", Store.duck(this), "cap2");
         check(o, "Αφαίρεση ήχου του κινητού (δοκιμαστικό)", Store.echo(this), "echo2");
 
         LinearLayout l = card();
@@ -258,7 +264,8 @@ public class MainActivity extends Activity {
 
         button("Ξανά εκμάθηση φωνής", CARD, v -> {
             stopService(new Intent(this, ListenService.class));
-            Store.p(this).edit().putBoolean("enrolled2", false).apply();
+            Store.saveVoice(this, new Store.Voice());
+            Store.p(this).edit().putBoolean("enrolled3", false).apply();
             show();
         });
     }

@@ -39,6 +39,9 @@ final class Diag {
         AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
         b.append("Ένταση βίντεο ").append(am.getStreamVolume(AudioManager.STREAM_MUSIC)).append('/')
                 .append(am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)).append(" mode=").append(am.getMode()).append('\n');
+        b.append("έξοδοι ήχου:");
+        for (android.media.AudioDeviceInfo d : am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) b.append(' ').append(d.getType());
+        b.append(" · παίζει από ηχείο=").append(Mic.speakerPlays(c)).append('\n');
         Store.Voice v = Store.loadVoice(c);
         for (Commands.Cmd k : Commands.Cmd.values()) {
             b.append("έμαθε ").append(k).append(": ομοιότητα");

@@ -46,7 +46,8 @@ public class ScrollService extends AccessibilityService {
     @Override public boolean onUnbind(Intent i) { Diag.log("η Προσβασιμότητα αποσυνδέθηκε"); halt(); hidePill(); instance = null; return super.onUnbind(i); }
 
     /** Καλείται από οποιοδήποτε νήμα. */
-    void command(final Commands.Cmd c) {
+    void command(final Commands.Cmd said) {
+        final Commands.Cmd c = said.action();
         h.post(() -> {
             Diag.log("εντολή " + c + ", μπροστά είναι " + front());
             if (c == Commands.Cmd.STOP) { halt(); say("⏸  STOP"); return; }

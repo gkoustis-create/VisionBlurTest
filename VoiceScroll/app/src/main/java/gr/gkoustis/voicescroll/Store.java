@@ -17,13 +17,13 @@ final class Store {
 
     static int seconds(Context c) { return p(c).getInt("seconds", 8); }
     static boolean lock(Context c) { return p(c).getBoolean("lock", true); }
-    static float strict(Context c) { return p(c).getInt("strict", 25) / 100f; }
+    static float strict(Context c) { return p(c).getInt("strict2", 30) / 100f; }
     /** Ποια είσοδος μικροφώνου σε πιάνει καλύτερα· τη βρίσκει η εκμάθηση. */
     static int source(Context c) { return p(c).getInt("source", 0); }
     static boolean echo(Context c) { return p(c).getBoolean("echo2", false); }
     static boolean separate(Context c) { return android.os.Build.VERSION.SDK_INT >= 29 && p(c).getBoolean("separate", true); }
-    static boolean duck(Context c) { return p(c).getBoolean("duck", true); }
-    static boolean enrolled(Context c) { return p(c).getBoolean("enrolled2", false); }
+    static boolean duck(Context c) { return p(c).getBoolean("cap2", false); }
+    static boolean enrolled(Context c) { return p(c).getBoolean("enrolled3", false); }
 
     static class Voice {
         final Map<Commands.Cmd, List<float[]>> prints = new HashMap<>();
@@ -47,7 +47,7 @@ final class Store {
             e.putString("print_" + k, b.toString());
             e.putString("alias_" + k, String.join("|", v.alias.get(k)));
         }
-        e.putBoolean("enrolled2", true).apply();
+        e.putBoolean("enrolled3", true).apply();
     }
 
     static Voice loadVoice(Context c) {

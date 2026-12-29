@@ -41,7 +41,7 @@ final class Engine {
     synchronized String hear(float[] w) {
         float[] x = new float[4800 + w.length + 9600];
         System.arraycopy(w, 0, x, 4800, w.length);
-        OnlineStream s = asr.createStream("NEXT/STOP/LIKE");
+        OnlineStream s = asr.createStream("NEXT/MOVE/STOP/LIKE");
         try {
             s.acceptWaveform(x, Segmenter.RATE);
             while (asr.isReady(s)) asr.decode(s);

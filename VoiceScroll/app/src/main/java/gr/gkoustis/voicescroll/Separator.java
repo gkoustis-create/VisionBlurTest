@@ -100,7 +100,7 @@ public final class Separator {
             if (v > best) { best = v; at = d; }
         }
         lastPeak = best / (float) Math.sqrt(sum / (2 * REACH + 1));
-        if (lastPeak < 9) return;
+        if (lastPeak < 7) return; // ο θόρυβος δίνει 4-6
         long off = (ms + at) - rs;
         if (locked && Math.abs(off - offset) < 64) { candidate = Long.MIN_VALUE; return; }
         // Θέλει δύο φορές το ίδιο αποτέλεσμα πριν το εμπιστευτεί

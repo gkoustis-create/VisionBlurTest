@@ -43,6 +43,5 @@ grep -q "isForeground=true" screens/services.txt || exit 1
 if grep -q "FATAL EXCEPTION" screens/log.txt; then exit 1; fi
 adb logcat -d | grep -q 'FAKETOK scroll' || exit 1
 adb logcat -d | grep -q 'FAKETOK doubletap' || exit 1
-adb logcat -d | grep -q 'όριο έντασης: από 15 σε 7' || exit 1
 adb logcat -d | grep 'διαχωρισμός'
 adb logcat -d | grep -qE 'ήχος από μέσα 0\.(0[1-9]|[1-9])' || exit 1
