@@ -16,13 +16,13 @@ final class Store {
     static SharedPreferences p(Context c) { return c.getSharedPreferences("voicescroll", Context.MODE_PRIVATE); }
 
     static int seconds(Context c) { return p(c).getInt("seconds", 6); }
-    static boolean lock(Context c) { return p(c).getBoolean("lock", true); }
+    // Σταθερά για όλους: ο πελάτης δεν χρειάζεται να τα ξέρει
+    static boolean lock(Context c) { return true; }
     static float strict(Context c) { return p(c).getInt("strict3", 20) / 100f; }
     /** Ποια είσοδος μικροφώνου σε πιάνει καλύτερα· τη βρίσκει η εκμάθηση. */
     static int source(Context c) { return p(c).getInt("source", 0); }
-    static boolean echo(Context c) { return p(c).getBoolean("echo2", false); }
-    static boolean separate(Context c) { return android.os.Build.VERSION.SDK_INT >= 29 && p(c).getBoolean("separate", true); }
-    static boolean duck(Context c) { return p(c).getBoolean("cap2", false); }
+    static boolean echo(Context c) { return false; }
+    static boolean duck(Context c) { return false; }
     static boolean enrolled(Context c) { return p(c).getBoolean("enrolled3", false); }
 
     static class Voice {

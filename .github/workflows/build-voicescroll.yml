@@ -47,6 +47,7 @@ jobs:
           api-level: 31
           arch: x86_64
           target: default
+          profile: pixel_4 # ίδια οθόνη με το S10
           disable-animations: true
           working-directory: VoiceScroll
           script: bash ci-test.sh

@@ -62,7 +62,7 @@ public class ScrollService extends AccessibilityService {
             if (c == Commands.Cmd.STOP) { halt(); say("⏸  STOP"); Diag.log("εντολή STOP"); return; } // πρώτα σταματάει
             String f = front();
             Diag.log("εντολή " + c + ", μπροστά είναι " + f);
-            if (!TIKTOK.contains(f) || f.isEmpty()) { say("Άνοιξε το TikTok"); return; }
+            if (!TIKTOK.contains(f) || f.isEmpty()) { say(getString(R.string.pill_open)); return; }
             if (c == Commands.Cmd.NEXT) {
                 scrolling = true;
                 say("▼  NEXT");
@@ -71,7 +71,7 @@ public class ScrollService extends AccessibilityService {
             } else if (c == Commands.Cmd.LIKE) {
                 // Σε live το διπλό πάτημα θα έμπαινε μέσα στη μετάδοση
                 liveUntil = android.os.SystemClock.elapsedRealtime() + 250;
-                if (isLive(getRootInActiveWindow(), 0)) { say("Είναι live – χωρίς like"); return; }
+                if (isLive(getRootInActiveWindow(), 0)) { say(getString(R.string.pill_live)); return; }
                 doubleTap();
                 say("♥  LIKE");
                 if (scrolling) schedule(); // το βίντεο μένει ολόκληρο τον χρόνο του μετά το like

@@ -1,15 +1,9 @@
 package gr.gkoustis.voicescroll;
 
-import java.util.Locale;
-
 /** Αποφασίζει αν μια λέξη είναι εντολή ΚΑΙ αν την είπε ο ιδιοκτήτης. */
 final class Judge {
     static final class Verdict {
         Commands.Cmd cmd; boolean accepted; float score, need; String text = "";
-        String describe() {
-            if (cmd == null) return "";
-            return cmd + (accepted ? " ✓" : " ✗ άλλη φωνή") + String.format(Locale.US, " (%d%%)", Math.round(Math.max(0, score) * 100));
-        }
     }
 
     static Verdict judge(Engine e, Store.Voice v, boolean lock, float strict, float[] word, float loudness) {

@@ -16,19 +16,15 @@ import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
-import android.widget.CheckBox;
 import android.widget.LinearLayout;
-import android.widget.ProgressBar;
 import android.widget.ScrollView;
-import android.widget.SeekBar;
 import android.widget.TextView;
 
 import java.util.Locale;
-import java.util.function.IntConsumer;
-import java.util.function.IntFunction;
 
+/** Ό,τι βλέπει ο πελάτης: μικρόφωνο → εκμάθηση → Προσβασιμότητα → ένα κουμπί. */
 public class MainActivity extends Activity {
-    private static final int BG = 0xFF101418, CARD = 0xFF1B2229, ACC = 0xFF2EC4A6, RED = 0xFFE5484D, DIM = 0xFF9BA7B0;
+    static final int BG = 0xFF101418, CARD = 0xFF1B2229, ACC = 0xFF2EC4A6, DIM = 0xFF9BA7B0, LINE = 0xFF2A333B;
     private static final Commands.Cmd[] ALL = {Commands.Cmd.NEXT, Commands.Cmd.STOP, Commands.Cmd.LIKE};
     /** Μόνο όσες λέξεις δεν έχει μάθει ακόμα. */
     private Commands.Cmd[] ORDER = ALL;
@@ -40,26 +36,37 @@ public class MainActivity extends Activity {
     private Store.Voice learning;
     private int step, count, fails;
     private long okAt;
-    /** Αν δεν σε πιάνει για 7 δευτερόλεπτα, δοκιμάζει άλλη είσοδο μικροφώνου. */
+    /** Αν δεν σε πιάνει για λίγο, δοκιμάζει άλλη είσοδο μικροφώνου και δίνει και διέξοδο. */
     private final Runnable tryOther = new Runnable() {
         @Override public void run() {
             if (mic == null) return;
             mic.nextSource();
-            if (feedback != null) feedback.setText("Δοκιμάζω άλλο μικρόφωνο, ξαναπές το");
+            feedback.setText(R.string.learn_other);
+            skip.setVisibility(View.VISIBLE);
             h.postDelayed(this, 7000);
         }
     };
-    private TextView big, dots, feedback, history;
-    private ProgressBar meter;
+    private TextView big, stepNo, dots, feedback, skip, state, ear;
+    private MicButton orb;
     private boolean askedMic = false;
+    private int ticks;
 
     private final Runnable refresh = new Runnable() {
         @Override public void run() {
-            if (history != null) history.setText(ListenService.history());
-            if (meter != null && mic == null) meter.setProgress(bar(ListenService.level));
-            h.postDelayed(this, 300);
+            if (state != null) update();
+            h.postDelayed(this, 120);
         }
     };
+
+    @Override protected void attachBaseContext(android.content.Context b) {
+        // Μόνο στο εικονικό κινητό: δείχνει τις οθόνες και στα ελληνικά
+        if (!BuildConfig.CI_TARGET.isEmpty() && new java.io.File(b.getFilesDir(), "el").exists()) {
+            android.content.res.Configuration c = new android.content.res.Configuration(b.getResources().getConfiguration());
+            c.setLocale(new Locale("el", "GR"));
+            b = b.createConfigurationContext(c);
+        }
+        super.attachBaseContext(b);
+    }
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -71,10 +78,10 @@ public class MainActivity extends Activity {
         sv.setFitsSystemWindows(true);
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(22), dp(28), dp(22), dp(28));
+        root.setPadding(dp(24), dp(24), dp(24), dp(16));
         sv.addView(root);
         setContentView(sv);
-        new Thread(() -> { try { Engine.get(this); } catch (Throwable t) { ListenService.note("Μηχανή: " + t); } }).start();
+        new Thread(() -> { try { Engine.get(this); } catch (Throwable t) { Diag.log("Μηχανή: " + t); } }).start();
     }
 
     @Override protected void onResume() { super.onResume(); show(); h.post(refresh); }
@@ -97,7 +104,7 @@ public class MainActivity extends Activity {
     private void show() {
         stopLearning();
         root.removeAllViews();
-        history = null; meter = null;
+        state = null; orb = null;
         if (!micOk()) showMic();
         else if (!Store.enrolled(this)) showLearn();
         else if (!accessOk()) showAccess();
@@ -105,9 +112,14 @@ public class MainActivity extends Activity {
     }
 
     private void showMic() {
-        title("Tok & Scroll", "Scroll στο TikTok με τη φωνή σου");
-        para("Για να σε ακούει χρειάζεται το μικρόφωνο. Η φωνή σου δεν φεύγει από το κινητό: η εφαρμογή δεν έχει καν άδεια για ίντερνετ.");
-        button("Άνοιγμα μικροφώνου", ACC, v -> {
+        title("Tok & Scroll", R.string.tagline);
+        space(1);
+        orb(200).set(false, "");
+        space(1);
+        TextView t = text(getString(R.string.mic_why), 17, 0xFFD5DCE1);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(0, 0, 0, dp(20));
+        button(R.string.mic_open, v -> {
             if (askedMic && !shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)) {
                 startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
                 return;
@@ -124,18 +136,21 @@ public class MainActivity extends Activity {
     private void showLearn() {
         stopService(new Intent(this, ListenService.class));
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        title("Κλείδωμα φωνής", "Σε ησυχία, με το κινητό εκεί που το κρατάς όταν βλέπεις TikTok");
-        big = text("", 46, Color.WHITE, true);
-        big.setGravity(Gravity.CENTER);
-        big.setPadding(0, dp(70), 0, dp(12));
-        dots = text("", 30, ACC, true);
-        dots.setGravity(Gravity.CENTER);
-        meter = bar();
-        feedback = text("Ετοιμάζομαι…", 17, DIM, false);
-        feedback.setGravity(Gravity.CENTER);
-        feedback.setPadding(0, dp(18), 0, 0);
-        button("Προσπέρασε την εκμάθηση", CARD, v -> { Store.saveVoice(this, learning); show(); });
-        button("Αντιγραφή διάγνωσης", CARD, v -> copyDiag());
+        title(getString(R.string.learn_title), R.string.learn_sub);
+        space(1);
+        stepNo = center("", 15, DIM);
+        center(getString(R.string.learn_say), 20, Color.WHITE).setPadding(0, dp(14), 0, 0);
+        big = center("", 52, Color.WHITE);
+        big.setTypeface(Typeface.DEFAULT_BOLD);
+        dots = center("", 26, ACC);
+        space(1);
+        orb = orb(180);
+        orb.set(true, "");
+        feedback = center(getString(R.string.learn_wait), 18, DIM);
+        feedback.setPadding(0, dp(10), 0, 0);
+        space(1);
+        skip = link(R.string.learn_skip, v -> { Store.saveVoice(this, learning); show(); });
+        skip.setVisibility(View.INVISIBLE);
         step = 0; count = 0; fails = 0; okAt = 0;
         learning = Store.loadVoice(this);
         java.util.List<Commands.Cmd> todo = new java.util.ArrayList<>();
@@ -147,10 +162,10 @@ public class MainActivity extends Activity {
         mic = m;
         new Thread(() -> {
             final Engine e;
-            try { e = Engine.get(this); } catch (Throwable t) { h.post(() -> feedback.setText("Σφάλμα: " + t)); return; }
+            try { e = Engine.get(this); } catch (Throwable t) { h.post(() -> { Diag.log("Μηχανή: " + t); feedback.setText(R.string.mic_problem); }); return; }
             h.post(() -> {
                 if (mic != m) return;
-                feedback.setText("Σε ακούω");
+                feedback.setText(R.string.learn_hear);
                 h.removeCallbacks(tryOther);
                 h.postDelayed(tryOther, 9000);
                 m.start(this, Store.echo(this), new Mic.Listener() {
@@ -165,15 +180,16 @@ public class MainActivity extends Activity {
                         final float[] p = e.printLoudest(w);
                         h.post(() -> { if (mic == m && step < ORDER.length && c == ORDER[step]) learned(c.name(), p); });
                     }
-                    @Override public void onLevel(float l) { h.post(() -> { if (mic == m && meter != null) meter.setProgress(bar(l)); }); }
-                    @Override public void onError(String s) { h.post(() -> { if (mic == m) feedback.setText(s); }); }
+                    @Override public void onLevel(float l) { h.post(() -> { if (mic == m && orb != null) orb.level(loud(l)); }); }
+                    @Override public void onError(String s) { h.post(() -> { if (mic == m) { Diag.log(s); feedback.setText(R.string.mic_problem); } }); }
                 });
             });
         }).start();
     }
 
     private void prompt() {
-        big.setText("Πες «" + ORDER[step].name().toLowerCase(Locale.ROOT) + "»");
+        stepNo.setText(getString(R.string.learn_step, step + 1, ORDER.length));
+        big.setText(ORDER[step].name().toLowerCase(Locale.ROOT));
         StringBuilder b = new StringBuilder();
         for (int i = 0; i < TIMES; i++) b.append(i < count ? "●  " : "○  ");
         dots.setText(b.toString().trim());
@@ -185,11 +201,11 @@ public class MainActivity extends Activity {
         Commands.Cmd want = ORDER[step], got = Commands.match(heard);
         // Θέλουμε καθαρή ηχογράφηση· μόνο αν δυσκολεύεται πολύ δέχεται και μια άγνωστη γραφή
         if (got != want && (got != null || heard.length() < 3 || ++fails < 4)) {
-            feedback.setText("Δεν το έπιασα καθαρά, ξαναπές το");
+            feedback.setText(R.string.learn_again);
             return;
         }
         for (Commands.Cmd k : ORDER) if (k != want && learning.alias.get(k).contains(heard)) {
-            feedback.setText("Μοιάζει με το «" + k.name().toLowerCase(Locale.ROOT) + "», ξαναπές το");
+            feedback.setText(getString(R.string.learn_like, k.name().toLowerCase(Locale.ROOT)));
             return;
         }
         fails = 0; okAt = now;
@@ -199,7 +215,7 @@ public class MainActivity extends Activity {
         h.postDelayed(tryOther, 9000);
         learning.alias.get(want).add(heard);
         learning.prints.get(want).add(print);
-        feedback.setText("Ωραία!");
+        feedback.setText(R.string.learn_ok);
         if (++count >= TIMES) { count = 0; step++; }
         if (step >= ORDER.length) {
             Store.saveVoice(this, learning);
@@ -218,75 +234,102 @@ public class MainActivity extends Activity {
     // ------------------------------------------------------------ προσβασιμότητα
 
     private void showAccess() {
-        title("Η φωνή σου κλειδώθηκε ✓", "Ένα τελευταίο βήμα");
-        para("Για να κάνει scroll και like στη θέση του δαχτύλου σου, άνοιξε την υπηρεσία:\n\nΕγκατεστημένες εφαρμογές → Tok & Scroll → Ενεργοποίηση");
-        button("Άνοιγμα Προσβασιμότητας", ACC, v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+        title(getString(R.string.access_title), R.string.access_sub);
+        space(1);
+        text(getString(R.string.access_why), 17, 0xFFD5DCE1).setPadding(0, 0, 0, dp(12));
+        LinearLayout c = card();
+        int[] s = {R.string.access_1, R.string.access_2, R.string.access_3};
+        for (int i = 0; i < s.length; i++) row(c, String.valueOf(i + 1), 34, getString(s[i]), i > 0);
+        space(2);
+        button(R.string.access_open, v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
     }
 
     // ------------------------------------------------------------ κεντρική οθόνη
 
     private void showMain() {
-        final boolean on = ListenService.running;
-        title("Tok & Scroll", on ? "Σε ακούει. Πήγαινε στο TikTok." : "Κλειστό");
-        button(on ? "Σταμάτα να ακούς" : "Ξεκίνα και άνοιξε το TikTok", on ? RED : ACC, v -> {
-            if (on) { stopService(new Intent(this, ListenService.class)); h.postDelayed(this::show, 500); }
-            else if (Store.separate(this) && Mic.speakerPlays(this)) startActivityForResult(((android.media.projection.MediaProjectionManager)
-                    getSystemService(MEDIA_PROJECTION_SERVICE)).createScreenCaptureIntent(), 7);
-            else begin(0, null);
-        });
-        meter = bar();
+        TextView t = text("Tok & Scroll", 28, Color.WHITE);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setGravity(Gravity.CENTER);
+        t.setOnLongClickListener(v -> { support(); return true; });
+        space(1);
+        orb = orb(236);
+        orb.setOnClickListener(v -> toggle());
+        state = center("", 18, DIM);
+        state.setPadding(0, dp(6), 0, 0);
+        space(1);
 
         LinearLayout c = card();
-        add(c, "«next»   επόμενο βίντεο και συνεχίζει μόνο του", 16, Color.WHITE);
-        add(c, "«stop»   μένει στο βίντεο", 16, Color.WHITE);
-        add(c, "«like»   ένα like στο βίντεο που βλέπεις", 16, Color.WHITE);
-        add(c, "Δουλεύει καλύτερα με ακουστικό Bluetooth. Σύνδεσέ το πριν πατήσεις «Ξεκίνα».", 15, ACC);
+        row(c, "next", 68, getString(R.string.word_next), false);
+        row(c, "stop", 68, getString(R.string.word_stop), true);
+        row(c, "like", 68, getString(R.string.word_like), true);
 
-        LinearLayout o = card();
-        slider(o, 2, 30, Store.seconds(this), n -> "Αλλαγή βίντεο κάθε " + n + " δευτ.", n -> Store.p(this).edit().putInt("seconds", n).apply());
-        slider(o, 10, 80, Math.round(Store.strict(this) * 100), n -> "Αυστηρότητα φωνής: " + n + "%", n -> Store.p(this).edit().putInt("strict3", n).apply());
-        if (Build.VERSION.SDK_INT >= 29) check(o, "Διαχωρισμός φωνής όταν παίζει το ηχείο", Store.separate(this), "separate");
-        check(o, "Μόνο η δική μου φωνή", Store.lock(this), "lock");
-        check(o, "Ένταση βίντεο έως τη μέση όσο ακούει", Store.duck(this), "cap2");
-        check(o, "Αφαίρεση ήχου του κινητού (δοκιμαστικό)", Store.echo(this), "echo2");
+        LinearLayout s = card();
+        s.setOrientation(LinearLayout.HORIZONTAL);
+        s.setGravity(Gravity.CENTER_VERTICAL);
+        s.setPadding(dp(16), dp(10), dp(10), dp(10));
+        add(s, getString(R.string.every), 16, Color.WHITE).setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
+        TextView n = new TextView(this);
+        round(s, "–", R.string.less, v -> time(n, -1));
+        n.setTextSize(17); n.setTextColor(Color.WHITE); n.setTypeface(Typeface.DEFAULT_BOLD); n.setGravity(Gravity.CENTER);
+        n.setMinWidth(dp(76)); n.setMaxLines(1);
+        s.addView(n);
+        time(n, 0);
+        round(s, "+", R.string.more, v -> time(n, 1));
 
-        LinearLayout l = card();
-        add(l, "Τι άκουσε", 14, DIM);
-        history = add(l, ListenService.history(), 15, Color.WHITE);
-
-        button("Αντιγραφή διάγνωσης", ACC, v -> copyDiag());
-        button("Δοκιμή scroll χωρίς φωνή", CARD, v -> {
-            ScrollService s = ScrollService.instance;
-            if (s == null) { Diag.log("δοκιμή: η Προσβασιμότητα ΔΕΝ είναι συνδεδεμένη"); android.widget.Toast.makeText(this, "Η Προσβασιμότητα δεν είναι συνδεδεμένη. Κλείσε την και άνοιξέ την ξανά.", android.widget.Toast.LENGTH_LONG).show(); return; }
-            s.testScroll();
-            openTikTok();
-        });
-
-        button("Ξανά εκμάθηση φωνής", CARD, v -> {
-            stopService(new Intent(this, ListenService.class));
-            Store.saveVoice(this, new Store.Voice());
-            Store.p(this).edit().putBoolean("enrolled3", false).apply();
-            show();
-        });
+        ear = center("", 15, DIM);
+        ear.setPadding(0, dp(14), 0, 0);
+        link(R.string.relearn, v -> new android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setMessage(R.string.relearn_ask).setNegativeButton(R.string.no, null)
+                .setPositiveButton(R.string.yes, (d, w) -> {
+                    stopService(new Intent(this, ListenService.class));
+                    Store.saveVoice(this, new Store.Voice());
+                    Store.p(this).edit().putBoolean("enrolled3", false).apply();
+                    show();
+                }).show());
+        ticks = 0;
+        update();
     }
 
-    @Override protected void onActivityResult(int q, int code, Intent data) {
-        super.onActivityResult(q, code, data);
-        if (q == 7) begin(code, code == RESULT_OK ? data : null);
+    private void update() {
+        boolean on = ListenService.running;
+        orb.set(on, getString(on ? R.string.stop : R.string.start));
+        orb.level(loud(ListenService.level));
+        String s = getString(on ? R.string.state_on : ListenService.failed ? R.string.mic_problem : R.string.state_off);
+        if (!s.contentEquals(state.getText())) { state.setText(s); state.setTextColor(on ? ACC : DIM); }
+        if (ticks++ % 8 != 0) return;
+        boolean e = Mic.earphone(this);
+        String t = e ? "✓  " + getString(R.string.ear_on) : getString(R.string.ear_off);
+        if (!t.contentEquals(ear.getText())) { ear.setText(t); ear.setTextColor(e ? ACC : DIM); }
     }
 
-    private void begin(int code, Intent data) {
+    private void time(TextView n, int add) {
+        int v = Math.max(2, Math.min(30, Store.seconds(this) + add));
+        if (add != 0) Store.p(this).edit().putInt("seconds", v).apply();
+        n.setText(getString(R.string.seconds, v));
+    }
+
+    private void toggle() {
+        if (ListenService.running) { stopService(new Intent(this, ListenService.class)); return; }
+        if (ScrollService.instance == null) {
+            android.widget.Toast.makeText(this, R.string.access_lost, android.widget.Toast.LENGTH_LONG).show();
+            startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+            return;
+        }
         Intent i = new Intent(this, ListenService.class);
-        if (data != null) i.putExtra("code", code).putExtra("data", data);
         if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i);
-        h.postDelayed(this::openTikTok, 700);
-        h.postDelayed(this::show, 500);
+        h.postDelayed(() -> { if (ListenService.running) openTikTok(); }, 700);
     }
 
-    private void copyDiag() {
-        android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-        cm.setPrimaryClip(android.content.ClipData.newPlainText("διάγνωση", Diag.report(this)));
-        android.widget.Toast.makeText(this, "Αντιγράφηκε. Κόλλησέ το στη συζήτηση.", android.widget.Toast.LENGTH_LONG).show();
+    /** Κρυφό, για υποστήριξη: παρατεταμένο πάτημα στον τίτλο. */
+    private void support() {
+        new android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setItems(new String[]{"Αντιγραφή διάγνωσης", "Δοκιμή scroll χωρίς φωνή"}, (d, w) -> {
+                    if (w == 0) {
+                        ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE))
+                                .setPrimaryClip(android.content.ClipData.newPlainText("διάγνωση", Diag.report(this)));
+                        android.widget.Toast.makeText(this, "Αντιγράφηκε", android.widget.Toast.LENGTH_LONG).show();
+                    } else if (ScrollService.instance != null) { ScrollService.instance.testScroll(); openTikTok(); }
+                }).show();
     }
 
     private void openTikTok() {
@@ -295,86 +338,94 @@ public class MainActivity extends Activity {
             Intent i = getPackageManager().getLaunchIntentForPackage(p);
             if (i != null) { startActivity(i); return; }
         }
+        android.widget.Toast.makeText(this, R.string.no_tiktok, android.widget.Toast.LENGTH_LONG).show();
     }
 
     // ------------------------------------------------------------ μικρά εργαλεία εμφάνισης
 
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
-    private static int bar(float l) { return (int) Math.max(0, Math.min(100, 100 + 20 * Math.log10(l * 4 + 1e-6) * 1.6)); }
+    private static float loud(float l) { return (float) Math.max(0, Math.min(1, 1 + 0.32 * Math.log10(l * 4 + 1e-6))); }
 
-    private void title(String a, String b) {
-        text(a, 28, Color.WHITE, true);
-        text(b, 16, DIM, false).setPadding(0, dp(4), 0, dp(18));
+    private void title(String a, int b) {
+        text(a, 28, Color.WHITE).setTypeface(Typeface.DEFAULT_BOLD);
+        text(getString(b), 17, DIM);
     }
-    private void para(String s) { text(s, 17, 0xFFD5DCE1, false).setPadding(0, 0, 0, dp(18)); }
-
-    private TextView text(String s, int sp, int color, boolean bold) {
-        TextView t = add(root, s, sp, color);
-        if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
+    private TextView text(String s, int sp, int color) { return add(root, s, sp, color); }
+    private TextView center(String s, int sp, int color) {
+        TextView t = text(s, sp, color);
+        t.setGravity(Gravity.CENTER);
         return t;
     }
     private TextView add(LinearLayout p, String s, int sp, int color) {
         TextView t = new TextView(this);
         t.setText(s); t.setTextSize(sp); t.setTextColor(color);
-        t.setLineSpacing(0, 1.15f);
-        t.setPadding(0, dp(4), 0, dp(4));
+        t.setLineSpacing(0, 1.12f);
         p.addView(t, new LinearLayout.LayoutParams(-1, -2));
         return t;
     }
-    private GradientDrawable round(int color) {
+    /** Κενό που μοιράζει ό,τι χώρος περισσεύει. */
+    private void space(int weight) {
+        View v = new View(this);
+        v.setMinimumHeight(dp(12));
+        root.addView(v, new LinearLayout.LayoutParams(-1, 0, weight));
+    }
+    private MicButton orb(int size) {
+        MicButton m = new MicButton(this);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(size), dp(size));
+        lp.gravity = Gravity.CENTER_HORIZONTAL;
+        root.addView(m, lp);
+        return m;
+    }
+    private GradientDrawable shape(int color, int radius) {
         GradientDrawable g = new GradientDrawable();
-        g.setColor(color); g.setCornerRadius(dp(16));
+        g.setColor(color); g.setCornerRadius(dp(radius));
         return g;
     }
-    private void button(String s, int color, View.OnClickListener l) {
-        TextView t = text(s, 18, color == ACC ? 0xFF06251F : Color.WHITE, true);
-        t.setGravity(Gravity.CENTER);
-        t.setBackground(round(color));
-        t.setPadding(dp(12), dp(17), dp(12), dp(17));
-        LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) t.getLayoutParams();
-        lp.topMargin = dp(8); lp.bottomMargin = dp(8);
+    private void button(int s, View.OnClickListener l) {
+        TextView t = center(getString(s), 18, 0xFF06251F);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setBackground(shape(ACC, 18));
+        t.setPadding(dp(12), dp(18), dp(12), dp(18));
+        ((LinearLayout.LayoutParams) t.getLayoutParams()).bottomMargin = dp(12);
         t.setOnClickListener(l);
+    }
+    private TextView link(int s, View.OnClickListener l) {
+        TextView t = center(getString(s), 15, DIM);
+        t.setPadding(dp(12), dp(14), dp(12), dp(14));
+        t.setPaintFlags(t.getPaintFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
+        t.setOnClickListener(l);
+        return t;
+    }
+    private void round(LinearLayout p, String s, int name, View.OnClickListener l) {
+        TextView t = new TextView(this);
+        t.setText(s); t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, dp(24)); t.setTextColor(ACC);
+        t.setGravity(Gravity.CENTER);
+        t.setIncludeFontPadding(false);
+        t.setBackground(shape(LINE, 24));
+        t.setContentDescription(getString(name));
+        t.setOnClickListener(l);
+        p.addView(t, new LinearLayout.LayoutParams(dp(48), dp(48)));
     }
     private LinearLayout card() {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
-        c.setBackground(round(CARD));
-        c.setPadding(dp(16), dp(12), dp(16), dp(12));
+        c.setBackground(shape(CARD, 18));
+        c.setPadding(dp(16), dp(4), dp(16), dp(4));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.topMargin = dp(12);
         root.addView(c, lp);
         return c;
     }
-    private ProgressBar bar() {
-        ProgressBar p = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        p.setMax(100);
-        p.setProgressTintList(android.content.res.ColorStateList.valueOf(ACC));
-        root.addView(p, new LinearLayout.LayoutParams(-1, dp(18)));
-        return p;
-    }
-    private void slider(LinearLayout p, int min, int max, int val, IntFunction<String> label, IntConsumer save) {
-        TextView t = add(p, label.apply(val), 16, Color.WHITE);
-        SeekBar s = new SeekBar(this);
-        s.setMax(max - min);
-        s.setProgress(val - min);
-        s.setProgressTintList(android.content.res.ColorStateList.valueOf(ACC));
-        s.setThumbTintList(android.content.res.ColorStateList.valueOf(ACC));
-        s.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(SeekBar b, int v, boolean u) { t.setText(label.apply(v + min)); if (u) save.accept(v + min); }
-            @Override public void onStartTrackingTouch(SeekBar b) { }
-            @Override public void onStopTrackingTouch(SeekBar b) { }
-        });
-        p.addView(s, new LinearLayout.LayoutParams(-1, dp(40)));
-    }
-    private void check(LinearLayout p, String s, boolean val, String key) {
-        CheckBox c = new CheckBox(this);
-        c.setText(s); c.setTextSize(16); c.setTextColor(Color.WHITE);
-        c.setButtonTintList(android.content.res.ColorStateList.valueOf(ACC));
-        c.setChecked(val);
-        c.setOnCheckedChangeListener((b, v) -> {
-            Store.p(this).edit().putBoolean(key, v).apply();
-            if (ListenService.running) { stopService(new Intent(this, ListenService.class)); h.postDelayed(this::show, 400); }
-        });
-        p.addView(c);
+    private void row(LinearLayout c, String word, int minWidth, String what, boolean line) {
+        if (line) { View v = new View(this); v.setBackgroundColor(LINE); c.addView(v, new LinearLayout.LayoutParams(-1, dp(1))); }
+        LinearLayout r = new LinearLayout(this);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(0, dp(11), 0, dp(11));
+        TextView w = new TextView(this);
+        w.setText(word); w.setTextSize(19); w.setTextColor(ACC); w.setTypeface(Typeface.DEFAULT_BOLD);
+        w.setMinWidth(Math.round(dp(minWidth) * Math.max(1, getResources().getConfiguration().fontScale)));
+        r.addView(w);
+        add(r, what, 16, Color.WHITE).setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
+        c.addView(r);
     }
 }

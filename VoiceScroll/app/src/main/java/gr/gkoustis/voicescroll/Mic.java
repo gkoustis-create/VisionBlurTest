@@ -68,18 +68,22 @@ final class Mic {
 
     static boolean speakerPlays(Context c) {
         AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
-        if (am.getStreamVolume(AudioManager.STREAM_MUSIC) == 0) return false;
+        return am.getStreamVolume(AudioManager.STREAM_MUSIC) != 0 && !earphone(c);
+    }
+
+    static boolean earphone(Context c) {
+        AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
         // Ένα ρολόι ή ακουστικό μπορεί να είναι συνδεδεμένο χωρίς να παίζει εκεί ο ήχος: μετράει πού παίζει τώρα
         try {
             android.media.MediaRouter.RouteInfo r = ((android.media.MediaRouter) c.getApplicationContext().getSystemService(Context.MEDIA_ROUTER_SERVICE))
                     .getSelectedRoute(android.media.MediaRouter.ROUTE_TYPE_LIVE_AUDIO);
-            if (r != null && r.getDeviceType() == android.media.MediaRouter.RouteInfo.DEVICE_TYPE_BLUETOOTH) return false;
+            if (r != null && r.getDeviceType() == android.media.MediaRouter.RouteInfo.DEVICE_TYPE_BLUETOOTH) return true;
         } catch (Throwable ignored) { }
         for (AudioDeviceInfo d : am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
             int t = d.getType();
-            if (t == AudioDeviceInfo.TYPE_WIRED_HEADPHONES || t == AudioDeviceInfo.TYPE_WIRED_HEADSET || t == AudioDeviceInfo.TYPE_USB_HEADSET) return false;
+            if (t == AudioDeviceInfo.TYPE_WIRED_HEADPHONES || t == AudioDeviceInfo.TYPE_WIRED_HEADSET || t == AudioDeviceInfo.TYPE_USB_HEADSET) return true;
         }
-        return true;
+        return false;
     }
 
     /** Τρέχει με μία πηγή μέχρι να σταματήσει, να χρειαστεί άλλη πηγή ή να δώσει απόλυτη σιωπή. */
