@@ -41,7 +41,10 @@ P=$(at 'Tok .*Scroll'); adb shell input swipe $P $P 1300; sleep 2; adb shell inp
 adb shell am start -W -n $A/.MainActivity; sleep 2
 P=$(at 'Tok .*Scroll'); adb shell input swipe $P $P 1300; sleep 2; adb shell input tap $(at 'Δοκιμή scroll χωρίς φωνή'); sleep 1; adb shell am start -n gr.gkoustis.faketok/.Story; sleep 13; shot 9-story
 adb logcat -d | grep -oE 'FAKESTORY .*' | tee screens/story.txt
-adb logcat -d | grep -E "FAKETOK|FAKESTORY|VS_DIAG" | tail -60
+adb shell am start -W -n $A/.MainActivity; sleep 2
+P=$(at 'Tok .*Scroll'); adb shell input swipe $P $P 1300; sleep 2; adb shell input tap $(at 'Δοκιμή scroll χωρίς φωνή'); sleep 1; adb shell am start -n gr.gkoustis.faketok/.Feed; sleep 13; shot 9b-feed
+adb logcat -d | grep -oE 'FAKEFEED .*' | tr -d '\r' | tee screens/feed.txt
+adb logcat -d | grep -E "FAKETOK|FAKESTORY|FAKEFEED|VS_DIAG" | tail -90
 adb shell am start -W -n $A/.MainActivity; sleep 2; adb shell input tap $(at 'Turn off'); sleep 3
 adb shell dumpsys activity services $A | grep -c "isForeground=true" | tee screens/off.txt
 el; main; shot 6-el; adb shell input tap $(at Ξεκίνα); sleep 4; shot 6b-el; adb shell input tap $(at Κλείσιμο); sleep 2
@@ -56,6 +59,7 @@ subprocess.run('montage screens/*.png -tile 6x -geometry 480x+8+8 -quality 72 al
 b=base64.b64encode(open('all.jpg','rb').read()).decode()
 for i in range(0,len(b),3000): print('IMG:'+b[i:i+3000])
 P
+adb logcat -d | grep -E "FAKEFEED|VS_DIAG.*ανάρτ" | tail -30
 grep -q "^OK (" screens/test.txt || exit 1
 grep -q "isForeground=true" screens/services.txt || exit 1
 grep -q "$A" screens/front.txt || exit 1 # το κουμπί δεν ανοίγει άλλη εφαρμογή
@@ -66,3 +70,5 @@ if adb logcat -d | grep -q 'η εντολή περίμενε'; then exit 1; fi
 adb logcat -d | grep -q 'FAKETOK doubletap' || exit 1
 # Στο story: ένα επόμενο, μία καρδιά, μία παύση, και καμία λάθος κίνηση
 [ "$(sort screens/story.txt | tr -d '\r' | xargs)" = "FAKESTORY like FAKESTORY next FAKESTORY pause" ] || exit 1
+# Στη ροή: το next σταματάει ακριβώς στην αρχή της επόμενης ανάρτησης (±40 px)
+tail -1 screens/feed.txt | awk '{o=$5<0?-$5:$5; exit !($3>=1 && o<=40)}' || exit 1

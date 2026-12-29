@@ -48,7 +48,7 @@ public class ScrollService extends AccessibilityService {
             schedule();
             String f = front();
             // Στα story το Instagram προχωράει μόνο του, και σε συνομιλία δεν έχει τι να κυλήσει
-            if (!f.isEmpty() && APPS.contains(f)) where(f, w -> { if (scrolling && w == Where.VIDEO) swipeNext(); });
+            if (!f.isEmpty() && APPS.contains(f)) where(f, w -> { if (!scrolling) return; if (w == Where.VIDEO) swipeNext(); else if (w == Where.FEED) nextPost(f, 4, ask); });
         }
     };
 
@@ -76,11 +76,11 @@ public class ScrollService extends AccessibilityService {
                 schedule();
                 where(f, w -> {
                     say(w == Where.STORY ? "▶  NEXT" : "▼  NEXT");
-                    if (w == Where.STORY) tapNext(); else if (w == Where.VIDEO) swipeNext();
+                    if (w == Where.STORY) tapNext(); else if (w == Where.VIDEO) swipeNext(); else if (w == Where.FEED) nextPost(f, 4, ask);
                 });
             } else if (c == Commands.Cmd.LIKE) {
                 if (hasStories(f)) { where(f, w -> {
-                    if (w == Where.VIDEO) like(); else if (w == Where.STORY) likeStory(f); else say(getString(R.string.pill_nolike));
+                    if (w == Where.VIDEO || w == Where.FEED) like(); else if (w == Where.STORY) likeStory(f); else say(getString(R.string.pill_nolike));
                 }); return; }
                 like();
             }
@@ -98,11 +98,11 @@ public class ScrollService extends AccessibilityService {
 
     // --- Instagram: άλλη κίνηση στα story, άλλη στα Reels, καμία στις συνομιλίες
 
-    private enum Where { VIDEO, STORY, CHAT }
+    private enum Where { VIDEO, FEED, STORY, CHAT }
     private interface Then { void go(Where w); }
     private final ExecutorService look = Executors.newSingleThreadExecutor();
     private volatile Where last = Where.VIDEO;
-    private int ask = 0;
+    private volatile int ask = 0;
 
     /** Το TikTok δεν έχει τέτοιες οθόνες εδώ: δεν ρωτάει τίποτα και δεν καθυστερεί. */
     private static boolean hasStories(String f) {
@@ -127,7 +127,9 @@ public class ScrollService extends AccessibilityService {
             try {
                 AccessibilityNodeInfo r = getRootInActiveWindow();
                 w = find(r, f, "reel_viewer_root") != null ? Where.STORY
-                        : find(r, f, "row_thread_composer_edittext") != null || find(r, f, "message_list") != null ? Where.CHAT : Where.VIDEO;
+                        : find(r, f, "row_thread_composer_edittext") != null || find(r, f, "message_list") != null ? Where.CHAT
+                        : find(r, f, "clips_viewer_view_pager") != null ? Where.VIDEO
+                        : find(r, f, "row_feed_profile_header") != null || find(r, f, "media_group") != null ? Where.FEED : Where.VIDEO;
             } catch (Throwable t) { Diag.log("οθόνη: " + t); }
             final Where got = w;
             last = got;
@@ -145,6 +147,50 @@ public class ScrollService extends AccessibilityService {
         if (r == null) return null;
         for (AccessibilityNodeInfo n : r.findAccessibilityNodeInfosByViewId(f + ":id/" + id)) if (n.isVisibleToUser()) return n;
         return null;
+    }
+
+    /**
+     * Αρχική ροή: οι αναρτήσεις κυλάνε ελεύθερα και έχουν διαφορετικό ύψος. Βρίσκει πού αρχίζει η επόμενη και
+     * τη φέρνει στην κορυφή, χωρίς φόρα. Αν δεν φαίνεται ακόμα, κατεβαίνει λίγο και ξανακοιτάζει.
+     */
+    private void nextPost(final String f, final int tries, final int me) {
+        look.execute(() -> {
+            try {
+                AccessibilityNodeInfo r = getRootInActiveWindow(), list = null;
+                if (r == null || me != ask) return;
+                for (AccessibilityNodeInfo n : r.findAccessibilityNodeInfosByViewId("android:id/list")) if (n.isVisibleToUser()) { list = n; break; }
+                if (list == null) { h.post(this::swipeNext); return; }
+                Rect l = new Rect(), b = new Rect();
+                list.getBoundsInScreen(l);
+                int best = Integer.MAX_VALUE;
+                for (AccessibilityNodeInfo n : r.findAccessibilityNodeInfosByViewId(f + ":id/row_feed_profile_header")) {
+                    if (!n.isVisibleToUser()) continue;
+                    n.getBoundsInScreen(b);
+                    if (b.top > l.top + l.height() * 0.05f) best = Math.min(best, b.top - l.top);
+                }
+                boolean seen = best != Integer.MAX_VALUE;
+                int max = Math.round(l.height() * 0.62f), go = Math.min(max, seen ? best : Math.round(l.height() * 0.5f));
+                Diag.log("ανάρτηση: " + (seen ? "αρχίζει σε " + best : "δεν φαίνεται ακόμα") + ", κατεβαίνω " + go);
+                boolean more = (!seen || best > max) && tries > 1;
+                drag(l, go);
+                if (more) h.postDelayed(() -> { if (me == ask) nextPost(f, tries - 1, me); }, 850);
+            } catch (Throwable t) { Diag.log("ανάρτηση: " + t); }
+        });
+    }
+
+    /** Σύρσιμο ακριβώς τόσο: στο τέλος το δάχτυλο κινείται μόνο στο πλάι, ώστε η λίστα να μην πάρει φόρα. */
+    private void drag(Rect l, int dist) {
+        float x = l.centerX(), y = l.top + l.height() * 0.84f;
+        dist += android.view.ViewConfiguration.get(this).getScaledTouchSlop(); // όσο χάνεται μέχρι να πιάσει το σύρσιμο
+        Path p = new Path();
+        p.moveTo(x, y);
+        y -= dist;
+        p.lineTo(x, y);
+        float side = 0;
+        for (int i = 0; i < 4; i++) { p.lineTo(x + (i % 2 == 0 ? 80 : 0), y); side += 80; }
+        int ms = Math.max(300, Math.round((dist + side) / 2.2f)); // το πλάι κρατάει ~145 ms
+        if (ms > 640) ms = 640;
+        send(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 0, ms)).build(), "ανάρτηση");
     }
 
     /** Επόμενη εικόνα του story: ένα πάτημα στη δεξιά άκρη. Η κίνηση προς τα πάνω εκεί ανοίγει τις αντιδράσεις. */
