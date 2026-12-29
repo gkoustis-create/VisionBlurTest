@@ -20,6 +20,10 @@ import java.util.ArrayDeque;
 public class ListenService extends Service {
     static volatile boolean running = false;
     static volatile float level = 0;
+    private static volatile long lastVoice = 0;
+
+    /** Ακούγεται κάποιος να μιλάει αυτή τη στιγμή (ή μόλις τώρα). */
+    static boolean someoneSpeaks() { return running && android.os.SystemClock.elapsedRealtime() - lastVoice < 900; }
     static final ArrayDeque<String> log = new ArrayDeque<>();
 
     private final Mic mic = new Mic();
@@ -97,7 +101,12 @@ public class ListenService extends Service {
                 if (c == null || !running || s == null) return;
                 if (fire(s, c)) note(c + " ✓");
             }
-            @Override public void onLevel(float l) { level = l; }
+            private float quiet = 0.01f;
+            @Override public void onLevel(float l) {
+                level = l;
+                if (l > 2.3f * quiet && l > 0.006f) lastVoice = android.os.SystemClock.elapsedRealtime();
+                quiet += (l - quiet) * (l < quiet ? 0.1f : 0.004f); // πέφτει γρήγορα, ανεβαίνει αργά
+            }
             @Override public void onError(String m) { note(m); stopSelf(); }
         });
         return START_NOT_STICKY;
@@ -108,7 +117,7 @@ public class ListenService extends Service {
     private int lastVolume = -1;
 
     private void startSeparation(Intent i) {
-        if (Build.VERSION.SDK_INT < 29 || i == null || !i.hasExtra("data")) { Diag.log("χωρίς διαχωρισμό (δεν δόθηκε άδεια)"); return; }
+        if (Build.VERSION.SDK_INT < 29 || i == null || !i.hasExtra("data")) { Diag.log(Mic.speakerPlays(this) ? "ηχείο, χωρίς διαχωρισμό (δεν δόθηκε άδεια)" : "ακουστικό: δεν χρειάζεται διαχωρισμός"); return; }
         try {
             projection = ((android.media.projection.MediaProjectionManager) getSystemService(MEDIA_PROJECTION_SERVICE))
                     .getMediaProjection(i.getIntExtra("code", 0), (Intent) i.getParcelableExtra("data"));

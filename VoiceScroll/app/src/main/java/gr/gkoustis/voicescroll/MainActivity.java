@@ -230,7 +230,7 @@ public class MainActivity extends Activity {
         title("Tok & Scroll", on ? "Σε ακούει. Πήγαινε στο TikTok." : "Κλειστό");
         button(on ? "Σταμάτα να ακούς" : "Ξεκίνα και άνοιξε το TikTok", on ? RED : ACC, v -> {
             if (on) { stopService(new Intent(this, ListenService.class)); h.postDelayed(this::show, 500); }
-            else if (Store.separate(this)) startActivityForResult(((android.media.projection.MediaProjectionManager)
+            else if (Store.separate(this) && Mic.speakerPlays(this)) startActivityForResult(((android.media.projection.MediaProjectionManager)
                     getSystemService(MEDIA_PROJECTION_SERVICE)).createScreenCaptureIntent(), 7);
             else begin(0, null);
         });
@@ -240,12 +240,12 @@ public class MainActivity extends Activity {
         add(c, "«next»   επόμενο βίντεο και συνεχίζει μόνο του", 16, Color.WHITE);
         add(c, "«stop»   μένει στο βίντεο", 16, Color.WHITE);
         add(c, "«like»   ένα like στο βίντεο που βλέπεις", 16, Color.WHITE);
-        add(c, "Στο ξεκίνημα το κινητό ζητάει άδεια εγγραφής: παίρνω μόνο τον ήχο του βίντεο, για να τον αφαιρώ από τη φωνή σου. Τίποτα δεν αποθηκεύεται.", 15, ACC);
+        add(c, "Δουλεύει καλύτερα με ακουστικό Bluetooth. Σύνδεσέ το πριν πατήσεις «Ξεκίνα».", 15, ACC);
 
         LinearLayout o = card();
         slider(o, 2, 30, Store.seconds(this), n -> "Αλλαγή βίντεο κάθε " + n + " δευτ.", n -> Store.p(this).edit().putInt("seconds", n).apply());
-        slider(o, 10, 80, Math.round(Store.strict(this) * 100), n -> "Αυστηρότητα φωνής: " + n + "%", n -> Store.p(this).edit().putInt("strict2", n).apply());
-        if (Build.VERSION.SDK_INT >= 29) check(o, "Διαχωρισμός φωνής από βίντεο", Store.separate(this), "separate");
+        slider(o, 10, 80, Math.round(Store.strict(this) * 100), n -> "Αυστηρότητα φωνής: " + n + "%", n -> Store.p(this).edit().putInt("strict3", n).apply());
+        if (Build.VERSION.SDK_INT >= 29) check(o, "Διαχωρισμός φωνής όταν παίζει το ηχείο", Store.separate(this), "separate");
         check(o, "Μόνο η δική μου φωνή", Store.lock(this), "lock");
         check(o, "Ένταση βίντεο έως τη μέση όσο ακούει", Store.duck(this), "cap2");
         check(o, "Αφαίρεση ήχου του κινητού (δοκιμαστικό)", Store.echo(this), "echo2");

@@ -31,10 +31,18 @@ public class ScrollService extends AccessibilityService {
     private final Handler h = new Handler(Looper.getMainLooper());
     private final Random rnd = new Random();
     private boolean scrolling = false;
+    private int held = 0;
     private TextView pill;
     private final Runnable next = new Runnable() {
         @Override public void run() {
             if (!scrolling) return;
+            // Αν μιλάς εκείνη την ώρα, περιμένει (έως 2,5 δευτ.) για να μη φύγει το βίντεο πριν καταλάβει τη λέξη
+            if (held < 5 && !Mic.speakerPlays(ScrollService.this) && ListenService.someoneSpeaks()) {
+                held++;
+                h.postDelayed(this, 500);
+                return;
+            }
+            if (held > 0) Diag.log("περίμενε " + held * 500 + " ms γιατί μιλούσες");
             if (inTikTok()) swipeNext();
             schedule();
         }
@@ -51,9 +59,10 @@ public class ScrollService extends AccessibilityService {
         h.post(() -> {
             long late = android.os.SystemClock.elapsedRealtime() - heard;
             if (late > 150) Diag.log("η εντολή περίμενε " + late + " ms");
-            Diag.log("εντολή " + c + ", μπροστά είναι " + front());
-            if (c == Commands.Cmd.STOP) { halt(); say("⏸  STOP"); return; }
-            if (!inTikTok()) { say("Άνοιξε το TikTok"); return; }
+            if (c == Commands.Cmd.STOP) { halt(); say("⏸  STOP"); Diag.log("εντολή STOP"); return; } // πρώτα σταματάει
+            String f = front();
+            Diag.log("εντολή " + c + ", μπροστά είναι " + f);
+            if (!TIKTOK.contains(f) || f.isEmpty()) { say("Άνοιξε το TikTok"); return; }
             if (c == Commands.Cmd.NEXT) {
                 scrolling = true;
                 say("▼  NEXT");
@@ -65,6 +74,7 @@ public class ScrollService extends AccessibilityService {
                 if (isLive(getRootInActiveWindow(), 0)) { say("Είναι live – χωρίς like"); return; }
                 doubleTap();
                 say("♥  LIKE");
+                if (scrolling) schedule(); // το βίντεο μένει ολόκληρο τον χρόνο του μετά το like
             }
         });
     }
@@ -72,6 +82,7 @@ public class ScrollService extends AccessibilityService {
     void halt() { scrolling = false; h.removeCallbacks(next); }
 
     private void schedule() {
+        held = 0;
         h.removeCallbacks(next);
         h.postDelayed(next, Store.seconds(this) * 1000L);
     }
