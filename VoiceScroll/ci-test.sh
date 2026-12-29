@@ -24,6 +24,9 @@ for n in re.findall(r'<node[^>]*>',sys.stdin.read()):
         a,b,c,d=map(int,re.search(r'bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]',n).groups()); print((a+c)//2,(b+d)//2); break" "$1"; }
 adb shell settings put system screen_off_timeout 1800000
 adb logcat -G 16M; adb logcat -c
+# Όλο το ημερολόγιο σε αρχείο, γιατί το κινητό σβήνει τις παλιές γραμμές
+(while true; do adb logcat -v threadtime -T 1; sleep 1; done) > screens/full.txt 2>/dev/null &
+LOG=$!; trap "kill $LOG" EXIT
 adb shell am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:$A; sleep 4; shot 0-icon
 open; shot 1-en; el; open; shot 1-el
 adb shell pm grant $A android.permission.RECORD_AUDIO
@@ -40,18 +43,18 @@ adb shell am start -W -n $A/.MainActivity; sleep 3; shot 5-en
 P=$(at 'Tok .*Scroll'); adb shell input swipe $P $P 1300; sleep 2; adb shell input tap $(at 'Δοκιμή scroll χωρίς φωνή'); sleep 1; adb shell am start -n gr.gkoustis.faketok/.Main; sleep 21; shot 8-faketok
 adb shell am start -W -n $A/.MainActivity; sleep 2
 P=$(at 'Tok .*Scroll'); adb shell input swipe $P $P 1300; sleep 2; adb shell input tap $(at 'Δοκιμή scroll χωρίς φωνή'); sleep 1; adb shell am start -n gr.gkoustis.faketok/.Story; sleep 21; shot 9-story
-adb logcat -d | grep -oE 'FAKESTORY .*' | tee screens/story.txt
+cat screens/full.txt | grep -oE 'FAKESTORY .*' | tee screens/story.txt
 adb shell am start -W -n $A/.MainActivity; sleep 2
 P=$(at 'Tok .*Scroll'); adb shell input swipe $P $P 1300; sleep 2; adb shell input tap $(at 'Δοκιμή scroll χωρίς φωνή'); sleep 1; adb shell am start -n gr.gkoustis.faketok/.Feed; sleep 21; shot 9b-feed
-adb logcat -d | grep -oE 'FAKEFEED .*' | tr -d '\r' | tee screens/feed.txt
-adb logcat -d | grep -E "FAKETOK|FAKESTORY|FAKEFEED|VS_DIAG" | tail -90
+cat screens/full.txt | grep -oE 'FAKEFEED .*' | tr -d '\r' | tee screens/feed.txt
+cat screens/full.txt | grep -E "FAKETOK|FAKESTORY|FAKEFEED|VS_DIAG" | tail -90
 adb shell am start -W -n $A/.MainActivity; sleep 2; adb shell input tap $(at 'Turn off'); sleep 3
 adb shell dumpsys activity services $A | grep -c "isForeground=true" | tee screens/off.txt
 el; main; shot 6-el; adb shell input tap $(at Ξεκίνα); sleep 4; shot 6b-el; adb shell input tap $(at Κλείσιμο); sleep 2
 for s in 1.3 1.6; do adb shell settings put system font_scale $s; main; shot 7-el-$s; done
 adb shell input swipe 500 1600 500 400; sleep 1; shot 7-el-1.6b
 adb shell settings put secure enabled_accessibility_services '""'; open; shot 7-access
-adb logcat -d | grep -E "VS_TEST|FATAL EXCEPTION|AndroidRuntime|$A" | tail -80 | tee screens/log.txt
+cat screens/full.txt | grep -E "VS_TEST|FATAL EXCEPTION|AndroidRuntime|$A" | tail -80 | tee screens/log.txt
 python3 - <<'P'
 # Οι οθόνες και ως κείμενο στο log
 import subprocess,base64
@@ -59,18 +62,18 @@ subprocess.run('montage screens/*.png -tile 6x -geometry 480x+8+8 -quality 72 al
 b=base64.b64encode(open('all.jpg','rb').read()).decode()
 for i in range(0,len(b),3000): print('IMG:'+b[i:i+3000])
 P
-adb logcat -d | grep -E "FAKEFEED|VS_DIAG.*ανάρτ" | tail -30
+cat screens/full.txt | grep -E "FAKEFEED|VS_DIAG.*ανάρτ" | tail -30
 grep -q "^OK (" screens/test.txt || exit 1
 grep -q "isForeground=true" screens/services.txt || exit 1
 grep -q "$A" screens/front.txt || exit 1 # το κουμπί δεν ανοίγει άλλη εφαρμογή
 [ "$(cat screens/off.txt)" = 0 ] || exit 1
 if grep -q "FATAL EXCEPTION" screens/log.txt; then exit 1; fi
-[ $(adb logcat -d | grep -cE 'FAKETOK (scroll|stuck)') = 1 ] || exit 1
-if adb logcat -d | grep -q 'η εντολή περίμενε'; then exit 1; fi
-adb logcat -d | grep -q 'FAKETOK doubletap' || exit 1
+[ $(cat screens/full.txt | grep -cE 'FAKETOK (scroll|stuck)') = 1 ] || exit 1
+if cat screens/full.txt | grep -q 'η εντολή περίμενε'; then exit 1; fi
+cat screens/full.txt | grep -q 'FAKETOK doubletap' || exit 1
 # Στο story: ένα επόμενο, μία καρδιά, μία παύση, και καμία λάθος κίνηση
 [ "$(sort screens/story.txt | tr -d '\r' | xargs)" = "FAKESTORY like FAKESTORY next FAKESTORY pause FAKESTORY prev" ] || exit 1
 # Στη ροή: το next σταματάει στην αρχή της επόμενης ανάρτησης και το back στην αρχή της προηγούμενης (±40 px)
 awk '$3==1 && $5<=40 && $5>=-40{n=1} END{exit !n}' screens/feed.txt || exit 1
 tail -1 screens/feed.txt | awk '{exit !($3==0 && $5<=40 && $5>=-40)}' || exit 1
-[ $(adb logcat -d | grep -c 'I FAKETOK *: FAKETOK prev') = 1 ] || exit 1
+[ $(cat screens/full.txt | grep -c 'I FAKETOK *: FAKETOK prev') = 1 ] || exit 1
