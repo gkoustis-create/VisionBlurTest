@@ -23,7 +23,7 @@ for n in re.findall(r'<node[^>]*>',sys.stdin.read()):
     if re.search(r'(text|content-desc)=\"'+sys.argv[1]+'\"',n):
         a,b,c,d=map(int,re.search(r'bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]',n).groups()); print((a+c)//2,(b+d)//2); break" "$1"; }
 adb shell settings put system screen_off_timeout 1800000
-adb logcat -c
+adb logcat -G 16M; adb logcat -c
 adb shell am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:$A; sleep 4; shot 0-icon
 open; shot 1-en; el; open; shot 1-el
 adb shell pm grant $A android.permission.RECORD_AUDIO

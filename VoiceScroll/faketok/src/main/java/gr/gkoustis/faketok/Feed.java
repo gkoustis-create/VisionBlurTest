@@ -13,7 +13,7 @@ import android.widget.TextView;
 
 /** Μιμείται την αρχική ροή: αναρτήσεις με διαφορετικό ύψος που κυλάνε ελεύθερα. Γράφει πού σταμάτησε. */
 public class Feed extends Activity {
-    private static final int[] TALL = {1500, 2300, 1200, 1900};
+    private static final int[] TALL = {2300, 1500, 1200, 1900};
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         ListView l = new ListView(this);
