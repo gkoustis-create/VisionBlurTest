@@ -37,7 +37,7 @@ public final class Commands {
         String all = clean(heard);
         // Μόνο όταν είναι ΟΛΟ αυτό που ακούστηκε (χάθηκε το τελικό «π» ή το αρχικό «σκ»)
         if (all.matches("SO|SUPP?|SUPPLY")) return Cmd.STOP;
-        if (all.matches("TRUE|THROW|GROWTH|(ITS|LETS) (GO|GOING|THROW)( ON)?")) return Cmd.SCROLL;
+        if (all.matches("TRUE|THROW|GROWTH|(ITS|LETS) (GO|GOING|THROW)( ON)?|WHICH [CGK]\\w+( \\w+)?")) return Cmd.SCROLL;
         String[] w = all.split(" ");
         if (w.length > 3) return null;
         Cmd found = null;

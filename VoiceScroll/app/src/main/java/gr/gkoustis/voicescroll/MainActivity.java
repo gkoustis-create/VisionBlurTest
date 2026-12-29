@@ -36,7 +36,7 @@ public class MainActivity extends Activity {
     private LinearLayout root;
     private Mic mic;                  // μόνο για την εκμάθηση
     private Store.Voice learning;
-    private int step, count;
+    private int step, count, fails;
     private TextView big, dots, feedback, history;
     private ProgressBar meter;
     private boolean askedMic = false;
@@ -156,7 +156,8 @@ public class MainActivity extends Activity {
     private void learned(String heard, float[] print) {
         if (step >= ORDER.length) return;
         Commands.Cmd want = ORDER[step], got = Commands.match(heard);
-        if (heard.length() < 3 || (got != null && got != want)) {
+        // Θέλουμε καθαρή ηχογράφηση· μόνο αν δυσκολεύεται πολύ δέχεται και μια άγνωστη γραφή
+        if (got != want && (got != null || heard.length() < 3 || ++fails < 4)) {
             feedback.setText("Δεν το έπιασα καθαρά, ξαναπές το");
             return;
         }
@@ -164,6 +165,7 @@ public class MainActivity extends Activity {
             feedback.setText("Μοιάζει με το «" + k.name().toLowerCase(Locale.ROOT) + "», ξαναπές το");
             return;
         }
+        fails = 0;
         learning.alias.get(want).add(heard);
         learning.prints.get(want).add(print);
         feedback.setText("Ωραία!");
@@ -214,6 +216,7 @@ public class MainActivity extends Activity {
         slider(o, 2, 30, Store.seconds(this), n -> "Αλλαγή βίντεο κάθε " + n + " δευτ.", n -> Store.p(this).edit().putInt("seconds", n).apply());
         slider(o, 10, 80, Math.round(Store.strict(this) * 100), n -> "Αυστηρότητα φωνής: " + n + "%", n -> Store.p(this).edit().putInt("strict", n).apply());
         check(o, "Μόνο η δική μου φωνή", Store.lock(this), "lock");
+        check(o, "Χαμήλωμα βίντεο όσο ακούει", Store.duck(this), "duck");
         check(o, "Να αφαιρεί τον ήχο του βίντεο", Store.echo(this), "echo");
 
         LinearLayout l = card();

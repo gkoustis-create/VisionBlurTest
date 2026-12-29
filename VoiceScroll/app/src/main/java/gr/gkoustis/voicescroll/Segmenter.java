@@ -14,8 +14,9 @@ public class Segmenter {
     static final int BEFORE = 8;                  // 160 ms πτώση πριν
     static final int MIN = 3, MAX = 60;           // το κοφτό «stop» έχει μόνο 60-80 ms δυνατά
 
-    public volatile float ratio = 2.0f;           // πόσο πιο δυνατά από το περιβάλλον
-    public volatile float drop = 0.35f;           // πόσο πέφτει ο ήχος γύρω από τη λέξη
+    public volatile float ratio = 1.8f;           // πόσο πιο δυνατά από το περιβάλλον
+    /** Πόσο πέφτει ο ήχος γύρω από τη λέξη. */
+    public volatile float[] drops = {0.35f};
     public volatile float minLevel = 0.0016f;
 
     private final float[] rms = new float[H];
@@ -47,6 +48,11 @@ public class Segmenter {
         level = (float) Math.sqrt(e / FRAME);
         rms[(int) (t % H)] = level;
         long now = t++;
+        for (float d : drops) { float[] w = find(now, d); if (w != null) { why = null; return w; } }
+        return null;
+    }
+
+    private float[] find(long now, float drop) {
 
         long end = now - END;                     // τελευταίο καρέ της λέξης
         if (end < MIN) return null;
@@ -81,7 +87,7 @@ public class Segmenter {
         lastPeak = p;
         loud = q;
         lastEnd = end;
-        return cut(Math.max(0, start - 9), Math.min(now, end + 12));
+        return cut(Math.max(0, start - (drop > 0.5f ? 14 : 9)), Math.min(now, end + 12));
     }
 
     private float[] cut(long a, long b) {

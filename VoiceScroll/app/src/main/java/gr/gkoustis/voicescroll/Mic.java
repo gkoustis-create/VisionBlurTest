@@ -41,7 +41,7 @@ final class Mic {
 
     private static final int STOP = 0, SWITCH = 1, SILENT = 2;
 
-    private static boolean speakerPlays(Context c) {
+    static boolean speakerPlays(Context c) {
         AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
         if (am.getStreamVolume(AudioManager.STREAM_MUSIC) == 0) return false;
         for (AudioDeviceInfo d : am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
@@ -88,8 +88,7 @@ final class Mic {
                     for (short v : s) if (v != 0) { anySound = true; break; }
                     float[] w = seg.push(f);
                     max = Math.max(max, seg.level()); sum += seg.level();
-                    String no = seg.takeReject();
-                    if (no != null) Diag.log("αγνόησε ήχο: " + no);
+                    if (seg.takeReject() != null) Diag.ignored++;
                     if (++n % 5 == 0) l.onLevel(seg.level());
                     if (n % 150 == 0) {
                         Diag.log(String.format(java.util.Locale.US, "ήχος 3 δευτ: μέσος %.4f μέγιστος %.4f%s", sum / 150, max, silenced(rec) ? " ΤΟ ANDROID ΕΚΛΕΙΣΕ ΤΟ ΜΙΚΡΟΦΩΝΟ" : ""));

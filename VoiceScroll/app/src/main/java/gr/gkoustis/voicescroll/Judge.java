@@ -7,7 +7,7 @@ final class Judge {
     static final class Verdict {
         Commands.Cmd cmd; boolean accepted; float score, need; String text = "";
         String describe() {
-            if (cmd == null) return text.isEmpty() ? "…" : "άκουσα «" + text.toLowerCase(Locale.ROOT) + "» – δεν είναι εντολή";
+            if (cmd == null) return "";
             return cmd + (accepted ? " ✓" : " ✗ άλλη φωνή") + String.format(Locale.US, " (%d%%)", Math.round(Math.max(0, score) * 100));
         }
     }
@@ -16,9 +16,10 @@ final class Judge {
         Verdict r = new Verdict();
         r.text = Commands.clean(e.hear(word));
         // Πρώτα ό,τι έμαθε από εσένα, μετά ο γενικός κανόνας
-        for (Commands.Cmd k : Commands.Cmd.values()) if (v.alias.get(k).contains(r.text)) r.cmd = k;
+        for (Commands.Cmd k : Commands.Cmd.values()) if (!r.text.isEmpty() && !r.text.contains(" ") && v.alias.get(k).contains(r.text)) r.cmd = k;
         if (r.cmd == null) r.cmd = Commands.match(r.text);
-        if (r.cmd == null) return r;
+        // Ξένη λέξη: σβήνεται αμέσως, δεν γράφεται και δεν δείχνεται πουθενά
+        if (r.cmd == null) { r.text = ""; return r; }
         r.score = Engine.best(e.print(word), v.prints.get(r.cmd));
         r.need = threshold(strict, loudness);
         r.accepted = !lock || v.prints.get(r.cmd).isEmpty() || r.score >= r.need;

@@ -19,6 +19,7 @@ final class Store {
     static boolean lock(Context c) { return p(c).getBoolean("lock", true); }
     static float strict(Context c) { return p(c).getInt("strict", 35) / 100f; }
     static boolean echo(Context c) { return p(c).getBoolean("echo", true); }
+    static boolean duck(Context c) { return p(c).getBoolean("duck", true); }
     static boolean enrolled(Context c) { return p(c).getBoolean("enrolled", false); }
 
     static class Voice {

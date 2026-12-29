@@ -13,6 +13,8 @@ import java.util.Locale;
 /** Ημερολόγιο διάγνωσης. Κρατάει μόνο κείμενο και αριθμούς, ποτέ ήχο, και δεν φεύγει μόνο του από το κινητό. */
 final class Diag {
     private static final ArrayDeque<String> lines = new ArrayDeque<>();
+    /** Πόσοι άλλοι ήχοι αγνοήθηκαν. Μόνο το πλήθος, ποτέ τι ειπώθηκε. */
+    static volatile int ignored = 0;
     private Diag() { }
 
     static void log(String s) {
@@ -33,12 +35,13 @@ final class Diag {
         b.append("Ακούει τώρα=").append(ListenService.running).append(" εκμάθηση=").append(Store.enrolled(c))
                 .append(" κλείδωμα=").append(Store.lock(c)).append(" αυστηρότητα=").append(Store.strict(c))
                 .append(" αφαίρεση ήχου=").append(Store.echo(c)).append(" δευτ=").append(Store.seconds(c)).append('\n');
+        b.append("Άλλοι ήχοι που αγνοήθηκαν: ").append(ignored).append(" · χαμήλωμα βίντεο=").append(Store.duck(c)).append('\n');
         AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
         b.append("Ένταση βίντεο ").append(am.getStreamVolume(AudioManager.STREAM_MUSIC)).append('/')
                 .append(am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)).append(" mode=").append(am.getMode()).append('\n');
         Store.Voice v = Store.loadVoice(c);
         for (Commands.Cmd k : Commands.Cmd.values()) {
-            b.append("έμαθε ").append(k).append(": ").append(v.alias.get(k)).append(" ομοιότητα");
+            b.append("έμαθε ").append(k).append(": ομοιότητα");
             java.util.List<float[]> p = v.prints.get(k);
             for (int i = 0; i < p.size(); i++) for (int j = i + 1; j < p.size(); j++)
                 b.append(String.format(Locale.US, " %.2f", Engine.best(p.get(i), java.util.Collections.singletonList(p.get(j)))));

@@ -10,6 +10,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.ServiceInfo;
+import android.media.AudioManager;
 import android.os.Build;
 import android.os.IBinder;
 
@@ -61,12 +62,14 @@ public class ListenService extends Service {
         ScrollService s0 = ScrollService.instance;
         Diag.log("ξεκίνησε να ακούει, υπηρεσία κινήσεων=" + (s0 != null));
         if (s0 != null) s0.say("🎤 Ακούω");
+        duck();
         mic.start(this, Store.echo(this), new Mic.Listener() {
             @Override public void onWord(float[] w, float loud) {
                 Judge.Verdict v = Judge.judge(Engine.get(ListenService.this), voice, Store.lock(ListenService.this),
                         Store.strict(ListenService.this), w, loud);
                 if (!running) return;
-                Diag.log(String.format(java.util.Locale.US, "λέξη %dms, %.1fx πάνω από γύρω, κείμενο «%s», ομοιότητα %.2f, όριο %.2f", w.length / 16, loud, v.text, v.score, v.need));
+                if (v.cmd == null) { Diag.ignored++; return; }
+                Diag.log(String.format(java.util.Locale.US, v.cmd + " %dms, %.1fx πάνω από γύρω, ομοιότητα %.2f, όριο %.2f", w.length / 16, loud, v.score, v.need));
                 note(v.describe());
                 ScrollService s = ScrollService.instance;
                 if (v.accepted && s != null) s.command(v.cmd);
@@ -79,12 +82,37 @@ public class ListenService extends Service {
         return START_NOT_STICKY;
     }
 
+    // --- χαμήλωμα του βίντεο όσο ακούει· στο κλείσιμο επιστρέφει όπως ήταν
+    private int before = -1, set = -1;
+
+    private void duck() {
+        if (!Store.duck(this) || !Mic.speakerPlays(this)) return;
+        AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+        int now = am.getStreamVolume(AudioManager.STREAM_MUSIC);
+        int low = Math.max(1, Math.round(am.getStreamMaxVolume(AudioManager.STREAM_MUSIC) * 0.2f));
+        if (now <= low) return;
+        try {
+            am.setStreamVolume(AudioManager.STREAM_MUSIC, low, 0);
+            before = now; set = low;
+            Diag.log("χαμήλωσα το βίντεο από " + now + " σε " + low);
+        } catch (Throwable t) { Diag.log("δεν χαμήλωσε ο ήχος: " + t); }
+    }
+
+    private void unduck() {
+        if (before < 0) return;
+        AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+        // Αν τον άλλαξες εσύ στο μεταξύ, μένει όπως τον έβαλες
+        try { if (am.getStreamVolume(AudioManager.STREAM_MUSIC) == set) am.setStreamVolume(AudioManager.STREAM_MUSIC, before, 0); } catch (Throwable ignored) { }
+        before = -1;
+    }
+
     @Override public void onDestroy() {
         Diag.log("σταμάτησε να ακούει");
         if (running) { try { unregisterReceiver(screenOff); } catch (Throwable ignored) { } }
         running = false;
         level = 0;
         mic.stop();
+        unduck();
         ScrollService s = ScrollService.instance;
         if (s != null) { s.halt(); s.hidePill(); }
         super.onDestroy();
