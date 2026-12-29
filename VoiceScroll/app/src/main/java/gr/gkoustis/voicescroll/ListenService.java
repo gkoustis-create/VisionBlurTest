@@ -49,7 +49,7 @@ public class ListenService extends Service {
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
         PendingIntent stop = PendingIntent.getService(this, 1, new Intent(this, ListenService.class).setAction("stop"), PendingIntent.FLAG_IMMUTABLE);
         Notification n = b.setSmallIcon(android.R.drawable.ic_btn_speak_now).setContentTitle("Το Tok & Scroll ακούει")
-                .setContentText("Πες next ή move, stop, like").setContentIntent(open).setOngoing(true)
+                .setContentText("Πες next, stop ή like").setContentIntent(open).setOngoing(true)
                 .addAction(new Notification.Action.Builder(null, "Κλείσιμο", stop).build()).build();
         try {
             boolean cast = i != null && i.hasExtra("data") && Build.VERSION.SDK_INT >= 29;
@@ -89,7 +89,7 @@ public class ListenService extends Service {
                 String t = e.hearWindow(w);
                 Commands.Cmd c = Commands.anywhere(t);
                 if (c != null && Store.lock(ListenService.this) && !voice.prints.get(c).isEmpty()) {
-                    float like = Engine.best(e.printLoudest(w), voice.prints.get(c)), need = Store.strict(ListenService.this);
+                    float need = Store.strict(ListenService.this), like = e.likeness(w, voice.prints.get(c), need);
                     if (!recent(c)) Diag.log(String.format(java.util.Locale.US, "%s σε συνεχή ήχο, ομοιότητα %.2f, όριο %.2f", c, like, need));
                     if (like < need) c = null;
                 } else if (Mic.speakerPlays(ListenService.this) && !separated()) c = Commands.inNoise(t); // χωρίς κλείδωμα, πιο αυστηρά
@@ -131,11 +131,10 @@ public class ListenService extends Service {
     private Commands.Cmd last;
     private long lastAt;
 
-    private boolean recent(Commands.Cmd c) { return c.action() == last && android.os.SystemClock.elapsedRealtime() - lastAt < 2200; }
+    private boolean recent(Commands.Cmd c) { return c == last && android.os.SystemClock.elapsedRealtime() - lastAt < 2200; }
 
     /** Η ίδια εντολή ακούγεται και από τους δύο ελέγχους· εκτελείται μία φορά. */
-    private boolean fire(ScrollService s, Commands.Cmd said) {
-        Commands.Cmd c = said.action();
+    private boolean fire(ScrollService s, Commands.Cmd c) {
         if (recent(c)) return false;
         long now = android.os.SystemClock.elapsedRealtime();
         last = c; lastAt = now;

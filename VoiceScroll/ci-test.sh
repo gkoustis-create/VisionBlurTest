@@ -29,7 +29,7 @@ adb shell am start -W -n $A/.MainActivity; sleep 3; adb shell input swipe 160 50
 adb shell dumpsys activity services $A | grep -E "isForeground|ServiceRecord" | tee screens/services.txt
 adb logcat -d | grep -E "VS_TEST|FATAL EXCEPTION|AndroidRuntime|$A" | tail -80 | tee screens/log.txt
 adb shell input swipe 160 560 160 60; sleep 2; adb shell input swipe 160 560 160 60; sleep 2; shot 7-bottom
-adb shell input tap 160 500; sleep 13; shot 8-faketok
+adb shell input tap 160 500; sleep 14; shot 8-faketok
 adb logcat -d | grep -E "FAKETOK|VS_DIAG" | tail -40
 python3 - <<'P'
 # Οι οθόνες και ως κείμενο στο log

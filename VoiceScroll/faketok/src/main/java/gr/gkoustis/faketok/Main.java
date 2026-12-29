@@ -10,9 +10,16 @@ import android.widget.TextView;
 public class Main extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        TextView t = new TextView(this);
-        t.setText("gesture test");
-        setContentView(t);
+        // Μιμείται ανάρτηση με φωτογραφίες: οι κινήσεις στο κέντρο χάνονται, από τη λεζάντα περνάνε
+        final TextView t = new TextView(this);
+        t.setText("@photo_creator five photos post");
+        android.widget.LinearLayout box = new android.widget.LinearLayout(this);
+        box.setOrientation(android.widget.LinearLayout.VERTICAL);
+        final TextView cap = new TextView(this);
+        cap.setText("caption of the photo post");
+        final TextView log = new TextView(this);
+        box.addView(t); box.addView(cap); box.addView(log);
+        setContentView(box);
         new Thread(() -> { // ήχος για να ελεγχθεί η εσωτερική λήψη
             android.media.AudioTrack a = new android.media.AudioTrack.Builder().setAudioAttributes(new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA).build())
                     .setAudioFormat(new android.media.AudioFormat.Builder().setSampleRate(44100).setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT).setChannelMask(android.media.AudioFormat.CHANNEL_OUT_STEREO).build()).build();
@@ -23,9 +30,13 @@ public class Main extends Activity {
         }).start();
         GestureDetector g = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
             @Override public boolean onDown(MotionEvent e) { return true; }
-            @Override public boolean onFling(MotionEvent a, MotionEvent c, float vx, float vy) { if (vy < 0) { Log.i("FAKETOK", "FAKETOK scroll"); t.append("\nscroll"); } return true; }
-            @Override public boolean onDoubleTap(MotionEvent e) { Log.i("FAKETOK", "FAKETOK doubletap"); t.append("\ndoubletap"); return true; }
+            @Override public boolean onFling(MotionEvent a, MotionEvent c, float vx, float vy) { if (vy < 0) {
+                    float x = a.getRawX() / getResources().getDisplayMetrics().widthPixels;
+                    if (x > 0.35f && x < 0.65f) Log.i("FAKETOK", "FAKETOK stuck on photos");
+                    else { Log.i("FAKETOK", "FAKETOK scroll"); t.setText("@next_creator a video"); cap.setText("another caption"); log.append("scroll "); }
+                } return true; }
+            @Override public boolean onDoubleTap(MotionEvent e) { Log.i("FAKETOK", "FAKETOK doubletap"); log.append("doubletap"); return true; }
         });
-        t.setOnTouchListener((v, e) -> g.onTouchEvent(e));
+        box.setOnTouchListener((v, e) -> g.onTouchEvent(e));
     }
 }

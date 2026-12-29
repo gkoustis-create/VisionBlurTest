@@ -29,7 +29,7 @@ import java.util.function.IntFunction;
 
 public class MainActivity extends Activity {
     private static final int BG = 0xFF101418, CARD = 0xFF1B2229, ACC = 0xFF2EC4A6, RED = 0xFFE5484D, DIM = 0xFF9BA7B0;
-    private static final Commands.Cmd[] ALL = {Commands.Cmd.NEXT, Commands.Cmd.MOVE, Commands.Cmd.STOP, Commands.Cmd.LIKE};
+    private static final Commands.Cmd[] ALL = {Commands.Cmd.NEXT, Commands.Cmd.STOP, Commands.Cmd.LIKE};
     /** Μόνο όσες λέξεις δεν έχει μάθει ακόμα. */
     private Commands.Cmd[] ORDER = ALL;
     private static final int TIMES = 3;
@@ -237,7 +237,7 @@ public class MainActivity extends Activity {
         meter = bar();
 
         LinearLayout c = card();
-        add(c, "«next» ή «move»   επόμενο βίντεο και συνεχίζει μόνο του", 16, Color.WHITE);
+        add(c, "«next»   επόμενο βίντεο και συνεχίζει μόνο του", 16, Color.WHITE);
         add(c, "«stop»   μένει στο βίντεο", 16, Color.WHITE);
         add(c, "«like»   ένα like στο βίντεο που βλέπεις", 16, Color.WHITE);
         add(c, "Στο ξεκίνημα το κινητό ζητάει άδεια εγγραφής: παίρνω μόνο τον ήχο του βίντεο, για να τον αφαιρώ από τη φωνή σου. Τίποτα δεν αποθηκεύεται.", 15, ACC);

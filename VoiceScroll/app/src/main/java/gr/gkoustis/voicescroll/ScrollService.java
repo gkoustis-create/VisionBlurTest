@@ -46,8 +46,7 @@ public class ScrollService extends AccessibilityService {
     @Override public boolean onUnbind(Intent i) { Diag.log("η Προσβασιμότητα αποσυνδέθηκε"); halt(); hidePill(); instance = null; return super.onUnbind(i); }
 
     /** Καλείται από οποιοδήποτε νήμα. */
-    void command(final Commands.Cmd said) {
-        final Commands.Cmd c = said.action();
+    void command(final Commands.Cmd c) {
         h.post(() -> {
             Diag.log("εντολή " + c + ", μπροστά είναι " + front());
             if (c == Commands.Cmd.STOP) { halt(); say("⏸  STOP"); return; }
@@ -66,7 +65,7 @@ public class ScrollService extends AccessibilityService {
         });
     }
 
-    void halt() { scrolling = false; h.removeCallbacks(next); }
+    void halt() { scrolling = false; nextId++; h.removeCallbacks(next); }
 
     private void schedule() {
         h.removeCallbacks(next);
@@ -96,8 +95,8 @@ public class ScrollService extends AccessibilityService {
         Diag.log("δοκιμή κίνησης σε 6 δευτ.");
         say("Δοκιμή scroll σε 6 δευτ.");
         h.postDelayed(() -> command(Commands.Cmd.NEXT), 6000);
-        if (!BuildConfig.CI_TARGET.isEmpty()) h.postDelayed(() -> command(Commands.Cmd.LIKE), 8000);
-        h.postDelayed(() -> { halt(); if (!ListenService.running) hidePill(); }, 11000);
+        if (!BuildConfig.CI_TARGET.isEmpty()) h.postDelayed(() -> command(Commands.Cmd.LIKE), 10800);
+        h.postDelayed(() -> { halt(); if (!ListenService.running) hidePill(); }, 12000);
     }
 
     private Point size() {
@@ -106,14 +105,86 @@ public class ScrollService extends AccessibilityService {
         return p;
     }
 
+    private int nextId = 0;
+
+    /**
+     * Επόμενο βίντεο, με έλεγχο ότι όντως άλλαξε. Σε αναρτήσεις με πολλές φωτογραφίες το κέντρο της οθόνης
+     * «ανήκει» στις φωτογραφίες και η κίνηση μπορεί να χαθεί, οπότε δοκιμάζει και αλλού.
+     */
     private void swipeNext() {
+        final int id = ++nextId;
+        attempt(id, 0, signature());
+    }
+
+    private void attempt(final int id, final int n, final Set<String> before) {
+        if (id != nextId) return;
+        if (n == 0) swipe(0.42f + rnd.nextFloat() * 0.16f, 0.74f, 0.30f, 260);
+        else if (n == 1) { if (!scrollList()) { attempt(id, 2, before); return; } }
+        else if (n == 2) swipe(0.22f + rnd.nextFloat() * 0.08f, 0.86f, 0.34f, 320);   // στη λεζάντα, κάτω από τις φωτογραφίες
+        else if (n == 3) swipe(0.93f, 0.66f, 0.16f, 240);                                // στη δεξιά άκρη
+        else { Diag.log("scroll: δεν άλλαξε μετά από 4 τρόπους"); return; }
+        h.postDelayed(() -> {
+            if (id != nextId || !inTikTok()) return;
+            Set<String> now = signature();
+            if (before.size() < 2 || now.size() < 2 || changed(before, now)) {
+                if (n > 0) Diag.log("scroll: πέρασε με τον τρόπο " + (n + 1));
+                return;
+            }
+            Diag.log("scroll: δεν άλλαξε με τον τρόπο " + (n + 1) + ", δοκιμάζω άλλον");
+            attempt(id, n + 1, before);
+        }, 1000);
+    }
+
+    private void swipe(float x, float from, float to, int ms) {
         Point s = size();
-        float x = s.x * (0.42f + rnd.nextFloat() * 0.16f);
         Path p = new Path();
-        p.moveTo(x, s.y * 0.74f);
-        p.lineTo(x, s.y * 0.30f);
+        p.moveTo(s.x * x, s.y * from);
+        p.lineTo(s.x * x, s.y * to);
         send(new GestureDescription.Builder()
-                .addStroke(new GestureDescription.StrokeDescription(p, 0, 260)).build(), "scroll");
+                .addStroke(new GestureDescription.StrokeDescription(p, 0, ms)).build(), "scroll");
+    }
+
+    /** Ζητάει από την ίδια τη λίστα των βίντεο να προχωρήσει, χωρίς άγγιγμα. */
+    private boolean scrollList() {
+        AccessibilityNodeInfo best = tallest(getRootInActiveWindow(), 0, null);
+        boolean ok = best != null && best.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_DOWN.getId());
+        Diag.log("κίνηση λίστας: " + (best == null ? "δεν βρέθηκε" : ok ? "έγινε" : "όχι"));
+        return ok;
+    }
+
+    private AccessibilityNodeInfo tallest(AccessibilityNodeInfo n, int depth, AccessibilityNodeInfo best) {
+        if (n == null || depth > 45) return best;
+        if (n.isScrollable() && n.isVisibleToUser() && n.getActionList().contains(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_DOWN)
+                && height(n) > size().y * 0.6f && (best == null || height(n) > height(best))) best = n;
+        for (int i = 0; i < n.getChildCount(); i++) best = tallest(n.getChild(i), depth + 1, best);
+        return best;
+    }
+
+    private static int height(AccessibilityNodeInfo n) { Rect r = new Rect(); n.getBoundsInScreen(r); return r.height(); }
+
+    /** Τα κείμενα της ανάρτησης (δημιουργός, λεζάντα…). Μένουν μόνο στη μνήμη, για τη σύγκριση. */
+    private Set<String> signature() {
+        Set<String> out = new HashSet<>();
+        collect(getRootInActiveWindow(), 0, out);
+        return out;
+    }
+
+    private void collect(AccessibilityNodeInfo n, int depth, Set<String> out) {
+        if (n == null || depth > 45 || out.size() > 60) return;
+        for (CharSequence t : new CharSequence[]{n.getText(), n.getContentDescription()}) {
+            if (t == null || t.length() < 2 || !n.isVisibleToUser()) continue;
+            String s = t.toString();
+            // Αριθμοί, «2/5» και χρόνοι αλλάζουν και μέσα στην ίδια ανάρτηση
+            if (!s.matches("[\\d\\s:/.,KMkm]+")) out.add(s);
+        }
+        for (int i = 0; i < n.getChildCount(); i++) collect(n.getChild(i), depth + 1, out);
+    }
+
+    private static boolean changed(Set<String> a, Set<String> b) {
+        Set<String> same = new HashSet<>(a), all = new HashSet<>(a);
+        same.retainAll(b);
+        all.addAll(b);
+        return all.size() - same.size() >= 2;
     }
 
     private void doubleTap() {

@@ -29,6 +29,11 @@ final class Mic {
     /** Δοκιμάζει την επόμενη είσοδο χωρίς να σταματήσει. */
     void nextSource() { src = (src + 1) % SOURCES.length; }
 
+    /** Η αναγνώριση τρέχει χωριστά, ώστε να μη χάνεται ήχος από το μικρόφωνο και χαλάει ο συγχρονισμός. */
+    private volatile java.util.concurrent.ThreadPoolExecutor brain;
+    private final java.util.concurrent.atomic.AtomicInteger skipped = new java.util.concurrent.atomic.AtomicInteger();
+    private void think(Runnable r) { try { brain.execute(r); } catch (java.util.concurrent.RejectedExecutionException ignored) { } }
+
     private volatile boolean on;
     private Thread thread;
 
@@ -37,6 +42,13 @@ final class Mic {
         if (on) return;
         on = true;
         src = Store.source(c) % SOURCES.length;
+        brain = new java.util.concurrent.ThreadPoolExecutor(1, 1, 1, java.util.concurrent.TimeUnit.SECONDS,
+                new java.util.concurrent.ArrayBlockingQueue<>(3), (r, ex) -> {
+                    if (ex.isShutdown()) return;
+                    ex.getQueue().poll(); // το πιο παλιό δεν ενδιαφέρει πια
+                    skipped.incrementAndGet();
+                    ex.execute(r);
+                });
         thread = new Thread(() -> {
             // Η αφαίρεση ήχου χαμηλώνει και αλλοιώνει τη φωνή, οπότε μπαίνει μόνο όσο το ηχείο παίζει βίντεο
             boolean stuck = false;
@@ -115,7 +127,7 @@ final class Mic {
                     java.util.List<float[]> clean = sp == null ? java.util.Collections.singletonList(f.clone()) : sp.mic(f);
                     for (float[] g : clean) {
                     System.arraycopy(g, 0, ring, ((n % (WIN / Segmenter.FRAME)) * Segmenter.FRAME), Segmenter.FRAME);
-                    float[] w = seg.push(g);
+                    final float[] w = seg.push(g);
                     loudest = Math.max(loudest * 0.97f, seg.level());
                     max = Math.max(max, seg.level()); sum += seg.level();
                     String no = seg.takeReject();
@@ -123,21 +135,24 @@ final class Mic {
                     if (++n % 5 == 0) l.onLevel(seg.level());
                     if (n % 25 == 0 && n >= WIN / Segmenter.FRAME && loudest > seg.minLevel) {
                         int at = (n % (WIN / Segmenter.FRAME)) * Segmenter.FRAME;
-                        float[] x = new float[WIN];
+                        final float[] x = new float[WIN];
                         System.arraycopy(ring, at, x, 0, WIN - at);
                         System.arraycopy(ring, 0, x, WIN - at, at);
-                        l.onWindow(x);
+                        think(() -> { try { l.onWindow(x); } catch (Throwable t) { Diag.log("αναγνώριση: " + t); } });
                     }
                     if (n % 150 == 0) {
                         Diag.log(String.format(java.util.Locale.US, "ήχος 3 δευτ: μέσος %.4f μέγιστος %.4f, ένταση βίντεο %d%s", sum / 150, max,
                                 ((AudioManager) c.getSystemService(Context.AUDIO_SERVICE)).getStreamVolume(AudioManager.STREAM_MUSIC), silenced(rec) ? " ΤΟ ANDROID ΕΚΛΕΙΣΕ ΤΟ ΜΙΚΡΟΦΩΝΟ" : ""));
-                        if (sp != null) Diag.log(String.format(java.util.Locale.US, "διαχωρισμός: ήχος από μέσα %.4f, συγχρονισμός %s (%d ms, %.0f), αφαίρεσε %.1f dB",
-                                sp.refLevel(), sp.locked() ? "ναι" : "όχι", sp.offset() / 16, sp.peak(), sp.reductionDb()));
+                        if (sp != null) Diag.log(String.format(java.util.Locale.US, "διαχωρισμός: ήχος από μέσα %.4f, συγχρονισμός %s (%d ms, %.0f, αλλαγές %d), αφαίρεσε %.1f dB, δεν πρόλαβε %d",
+                                sp.refLevel(), sp.locked() ? "ναι" : "όχι", sp.offset() / 16, sp.peak(), sp.moves, sp.reductionDb(), skipped.getAndSet(0)));
                         max = 0; sum = 0;
                         if (!fixed && wantEcho && speakerPlays(c) != echo) { Diag.log("άλλαξε η ένταση, αλλάζω πηγή μικροφώνου"); return SWITCH; }
                         if (!anySound) { Diag.log("μόνο σιωπή, αλλάζω πηγή μικροφώνου"); return SILENT; }
                     }
-                    if (w != null) l.onWord(w, seg.loudness());
+                    if (w != null) {
+                        final float loud = seg.loudness();
+                        think(() -> { try { l.onWord(w, loud); } catch (Throwable t) { Diag.log("αναγνώριση: " + t); } });
+                    }
                     }
                 }
             } catch (Throwable t) {
@@ -159,6 +174,7 @@ final class Mic {
         on = false;
         Thread t = thread;
         thread = null;
+        if (brain != null) brain.shutdownNow();
         if (t != null && t != Thread.currentThread()) {
             try { t.join(1500); } catch (InterruptedException ignored) { }
         }

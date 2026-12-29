@@ -41,7 +41,7 @@ final class Engine {
     synchronized String hear(float[] w) {
         float[] x = new float[4800 + w.length + 9600];
         System.arraycopy(w, 0, x, 4800, w.length);
-        OnlineStream s = asr.createStream("NEXT/MOVE/STOP/LIKE");
+        OnlineStream s = asr.createStream("NEXT/STOP/LIKE");
         try {
             s.acceptWaveform(x, Segmenter.RATE);
             while (asr.isReady(s)) asr.decode(s);
@@ -69,6 +69,14 @@ final class Engine {
             if (e > best) { best = e; pk = i; }
         }
         return print(java.util.Arrays.copyOfRange(w, Math.max(0, pk - 7200), Math.min(w.length, pk + 7200)));
+    }
+
+    /** Ομοιότητα με τη φωνή σου: στο πιο δυνατό σημείο και, αν δεν φτάνει, και σε άλλα, γιατί το πιο δυνατό μπορεί να είναι το βίντεο. */
+    float likeness(float[] w, java.util.List<float[]> known, float need) {
+        float b = best(printLoudest(w), known);
+        for (int c = 6400; b < need && c + 6400 <= w.length; c += 5600)
+            b = Math.max(b, best(print(java.util.Arrays.copyOfRange(w, c - 6400, c + 6400)), known));
+        return b;
     }
 
     synchronized float[] print(float[] w) {
