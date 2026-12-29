@@ -14,6 +14,7 @@ public final class Separator {
     /** Συχνότητα και μήκος ελέγχου καθυστέρησης (αλλάζει σχεδόν σε κάθε νέο βίντεο). */
     public static int every = 2000, chunk = 8000;
     public static boolean keep = true;
+    public static int tolerance = 3;
     public static int channels = 2;
     public static float sup = 0, leakage = 0.1f;
     private static final int MAX_WAIT = 9600;                        // 0,6 δευτ.
@@ -106,9 +107,10 @@ public final class Separator {
             if (v > best) { best = v; at = d; }
         }
         lastPeak = best / (float) Math.sqrt(sum / (2 * REACH + 1));
-        if (lastPeak < 7) return; // ο θόρυβος δίνει 4-6
+        if (!(lastPeak >= 7)) return; // και όταν δεν υπάρχει καθόλου ήχος (NaN)
+        // ο θόρυβος δίνει 4-6
         long off = (ms + at) - rs;
-        if (locked && Math.abs(off - offset) < 3) { candidate = Long.MIN_VALUE; return; }
+        if (locked && Math.abs(off - offset) < tolerance) { candidate = Long.MIN_VALUE; return; }
         // Καθαρή κορυφή: το δέχεται αμέσως. Αλλιώς θέλει δύο φορές το ίδιο αποτέλεσμα.
         if (lastPeak > 14 || Math.abs(off - candidate) < 24) {
             offset = off; candidate = Long.MIN_VALUE;
