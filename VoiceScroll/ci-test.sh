@@ -67,7 +67,8 @@ grep -q "^OK (" screens/test.txt || exit 1
 grep -q "isForeground=true" screens/services.txt || exit 1
 grep -q "$A" screens/front.txt || exit 1 # το κουμπί δεν ανοίγει άλλη εφαρμογή
 [ "$(cat screens/off.txt)" = 0 ] || exit 1
-if grep -q "FATAL EXCEPTION" screens/log.txt; then exit 1; fi
+# Μόνο δικά μας κρασαρίσματα: το SystemUI του εικονικού κινητού πέφτει μόνο του όταν αλλάζουν μαζί γράμματα και Προσβασιμότητα
+if grep -A1 "FATAL EXCEPTION" screens/full.txt | grep "Process: gr.gkoustis"; then exit 1; fi
 [ $(cat screens/full.txt | grep -cE 'FAKETOK (scroll|stuck)') = 1 ] || exit 1
 if cat screens/full.txt | grep -q 'η εντολή περίμενε'; then exit 1; fi
 cat screens/full.txt | grep -q 'FAKETOK doubletap' || exit 1
