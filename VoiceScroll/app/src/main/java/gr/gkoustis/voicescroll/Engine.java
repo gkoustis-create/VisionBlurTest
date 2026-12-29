@@ -8,7 +8,7 @@ import com.k2fsa.sherpa.onnx.*;
 /** Η αναγνώριση: ήχος λέξης -> κείμενο, και ήχος λέξης -> αποτύπωμα φωνής. Χωρίς ίντερνετ. */
 final class Engine {
     /** Πόσο «περιμένει» η μηχανή να ακούσει τις τρεις λέξεις. */
-    private static final float HOT = 2.5f;
+    private static final float HOT = 4f;
     private static Engine instance;
     private final OnlineRecognizer asr;
     private final SpeakerEmbeddingExtractor spk;

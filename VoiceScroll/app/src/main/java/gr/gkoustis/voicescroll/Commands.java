@@ -34,7 +34,11 @@ public final class Commands {
 
     /** Η εντολή μπορεί να έχει γύρω της 1-2 μικρές λέξεις (ανάσα, αντίλαλος), όχι ολόκληρη φράση. */
     public static Cmd match(String heard) {
-        String[] w = clean(heard).split(" ");
+        String all = clean(heard);
+        // Μόνο όταν είναι ΟΛΟ αυτό που ακούστηκε (χάθηκε το τελικό «π» ή το αρχικό «σκ»)
+        if (all.matches("SO|SUPP?|SUPPLY")) return Cmd.STOP;
+        if (all.matches("TRUE|THROW|GROWTH|(ITS|LETS) (GO|GOING|THROW)( ON)?")) return Cmd.SCROLL;
+        String[] w = all.split(" ");
         if (w.length > 3) return null;
         Cmd found = null;
         for (String x : w) {
