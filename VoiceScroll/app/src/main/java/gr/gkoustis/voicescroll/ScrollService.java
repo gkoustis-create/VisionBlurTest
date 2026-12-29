@@ -238,7 +238,7 @@ public class ScrollService extends AccessibilityService {
     private void tapStory(float x) {
         Point s = size();
         Path p = new Path();
-        p.moveTo(s.x * 0.93f, s.y * 0.40f);
+        p.moveTo(s.x * x, s.y * 0.40f);
         send(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 0, 50)).build(), x > 0.5f ? "επόμενο story" : "προηγούμενο story");
     }
 
