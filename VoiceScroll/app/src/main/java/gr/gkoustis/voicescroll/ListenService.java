@@ -68,7 +68,11 @@ public class ListenService extends Service {
                 Judge.Verdict v = Judge.judge(Engine.get(ListenService.this), voice, Store.lock(ListenService.this),
                         Store.strict(ListenService.this), w, loud);
                 if (!running) return;
-                if (v.cmd == null) { Diag.ignored++; return; }
+                if (v.cmd == null) { // μόνο αριθμοί, ποτέ τι ειπώθηκε
+                    Diag.ignored++;
+                    Diag.log(String.format(java.util.Locale.US, "άλλος ήχος %dms, %.1fx πάνω από γύρω", w.length / 16, loud));
+                    return;
+                }
                 Diag.log(String.format(java.util.Locale.US, v.cmd + " %dms, %.1fx πάνω από γύρω, ομοιότητα %.2f, όριο %.2f", w.length / 16, loud, v.score, v.need));
                 note(v.describe());
                 ScrollService s = ScrollService.instance;
@@ -89,7 +93,7 @@ public class ListenService extends Service {
         if (!Store.duck(this) || !Mic.speakerPlays(this)) return;
         AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
         int now = am.getStreamVolume(AudioManager.STREAM_MUSIC);
-        int low = Math.max(1, Math.round(am.getStreamMaxVolume(AudioManager.STREAM_MUSIC) * 0.2f));
+        int low = Math.max(1, Math.round(am.getStreamMaxVolume(AudioManager.STREAM_MUSIC) * 0.27f));
         if (now <= low) return;
         try {
             am.setStreamVolume(AudioManager.STREAM_MUSIC, low, 0);

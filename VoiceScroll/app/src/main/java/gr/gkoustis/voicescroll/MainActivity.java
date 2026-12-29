@@ -217,7 +217,7 @@ public class MainActivity extends Activity {
         slider(o, 10, 80, Math.round(Store.strict(this) * 100), n -> "Αυστηρότητα φωνής: " + n + "%", n -> Store.p(this).edit().putInt("strict", n).apply());
         check(o, "Μόνο η δική μου φωνή", Store.lock(this), "lock");
         check(o, "Χαμήλωμα βίντεο όσο ακούει", Store.duck(this), "duck");
-        check(o, "Να αφαιρεί τον ήχο του βίντεο", Store.echo(this), "echo");
+        check(o, "Αφαίρεση ήχου του κινητού (δοκιμαστικό)", Store.echo(this), "echo2");
 
         LinearLayout l = card();
         add(l, "Τι άκουσε", 14, DIM);

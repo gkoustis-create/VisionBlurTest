@@ -88,10 +88,12 @@ final class Mic {
                     for (short v : s) if (v != 0) { anySound = true; break; }
                     float[] w = seg.push(f);
                     max = Math.max(max, seg.level()); sum += seg.level();
-                    if (seg.takeReject() != null) Diag.ignored++;
+                    String no = seg.takeReject();
+                    if (no != null) { Diag.ignored++; Diag.log("ήχος που δεν ελέγχθηκε: " + no); }
                     if (++n % 5 == 0) l.onLevel(seg.level());
                     if (n % 150 == 0) {
-                        Diag.log(String.format(java.util.Locale.US, "ήχος 3 δευτ: μέσος %.4f μέγιστος %.4f%s", sum / 150, max, silenced(rec) ? " ΤΟ ANDROID ΕΚΛΕΙΣΕ ΤΟ ΜΙΚΡΟΦΩΝΟ" : ""));
+                        Diag.log(String.format(java.util.Locale.US, "ήχος 3 δευτ: μέσος %.4f μέγιστος %.4f, ένταση βίντεο %d%s", sum / 150, max,
+                                ((AudioManager) c.getSystemService(Context.AUDIO_SERVICE)).getStreamVolume(AudioManager.STREAM_MUSIC), silenced(rec) ? " ΤΟ ANDROID ΕΚΛΕΙΣΕ ΤΟ ΜΙΚΡΟΦΩΝΟ" : ""));
                         max = 0; sum = 0;
                         if (!fixed && wantEcho && speakerPlays(c) != echo) { Diag.log("άλλαξε η ένταση, αλλάζω πηγή μικροφώνου"); return SWITCH; }
                         if (!anySound) { Diag.log("μόνο σιωπή, αλλάζω πηγή μικροφώνου"); return SILENT; }
