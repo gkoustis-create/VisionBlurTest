@@ -38,7 +38,10 @@ adb shell dumpsys activity activities | grep -m1 -E 'ResumedActivity' | tee scre
 adb shell dumpsys activity services $A | grep -E "isForeground|ServiceRecord" | tee screens/services.txt
 adb shell am start -W -n $A/.MainActivity; sleep 3; shot 5-en
 P=$(at 'Tok .*Scroll'); adb shell input swipe $P $P 1300; sleep 2; adb shell input tap $(at 'Δοκιμή scroll χωρίς φωνή'); sleep 1; adb shell am start -n gr.gkoustis.faketok/.Main; sleep 13; shot 8-faketok
-adb logcat -d | grep -E "FAKETOK|VS_DIAG" | tail -40
+adb shell am start -W -n $A/.MainActivity; sleep 2
+P=$(at 'Tok .*Scroll'); adb shell input swipe $P $P 1300; sleep 2; adb shell input tap $(at 'Δοκιμή scroll χωρίς φωνή'); sleep 1; adb shell am start -n gr.gkoustis.faketok/.Story; sleep 13; shot 9-story
+adb logcat -d | grep -oE 'FAKESTORY .*' | tee screens/story.txt
+adb logcat -d | grep -E "FAKETOK|FAKESTORY|VS_DIAG" | tail -60
 adb shell am start -W -n $A/.MainActivity; sleep 2; adb shell input tap $(at 'Turn off'); sleep 3
 adb shell dumpsys activity services $A | grep -c "isForeground=true" | tee screens/off.txt
 el; main; shot 6-el; adb shell input tap $(at Ξεκίνα); sleep 4; shot 6b-el; adb shell input tap $(at Κλείσιμο); sleep 2
@@ -61,3 +64,5 @@ if grep -q "FATAL EXCEPTION" screens/log.txt; then exit 1; fi
 [ $(adb logcat -d | grep -cE 'FAKETOK (scroll|stuck)') = 1 ] || exit 1
 if adb logcat -d | grep -q 'η εντολή περίμενε'; then exit 1; fi
 adb logcat -d | grep -q 'FAKETOK doubletap' || exit 1
+# Στο story: ένα επόμενο, μία καρδιά, μία παύση, και καμία λάθος κίνηση
+[ "$(sort screens/story.txt | tr -d '\r' | xargs)" = "FAKESTORY like FAKESTORY next FAKESTORY pause" ] || exit 1

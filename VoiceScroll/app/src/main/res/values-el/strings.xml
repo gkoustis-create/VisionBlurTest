@@ -44,6 +44,7 @@
     <string name="pill_listen">🎤 Ακούω</string>
     <string name="pill_open">Άνοιξε TikTok ή Instagram</string>
     <string name="pill_live">Είναι live – χωρίς like</string>
+    <string name="pill_nolike">Εδώ δεν γίνεται like</string>
     <string name="pill_other">🎤 %1$s – άλλη φωνή</string>
     <string name="note_channel">Φωνητικές εντολές</string>
     <string name="note_title">Το Tok &amp; Scroll ακούει</string>

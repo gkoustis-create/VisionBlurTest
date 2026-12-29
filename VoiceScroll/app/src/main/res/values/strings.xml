@@ -44,6 +44,7 @@
     <string name="pill_listen">🎤 Listening</string>
     <string name="pill_open">Open TikTok or Instagram</string>
     <string name="pill_live">Live – no like</string>
+    <string name="pill_nolike">No like here</string>
     <string name="pill_other">🎤 %1$s – different voice</string>
     <string name="note_channel">Voice commands</string>
     <string name="note_title">Tok &amp; Scroll is listening</string>

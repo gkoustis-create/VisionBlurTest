@@ -22,6 +22,8 @@ import java.util.HashSet;
 import java.util.Locale;
 import java.util.Random;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /** Κλειδωμένο σε τρεις κινήσεις: επόμενο βίντεο, στάση, ένα like. Μόνο μέσα στο TikTok και στο Instagram. */
 public class ScrollService extends AccessibilityService {
@@ -43,8 +45,10 @@ public class ScrollService extends AccessibilityService {
                 return;
             }
             if (held > 0) Diag.log("περίμενε " + held * 500 + " ms γιατί μιλούσες");
-            if (inApp()) swipeNext();
             schedule();
+            String f = front();
+            // Στα story το Instagram προχωράει μόνο του, και σε συνομιλία δεν έχει τι να κυλήσει
+            if (!f.isEmpty() && APPS.contains(f)) where(f, w -> { if (scrolling && w == Where.VIDEO) swipeNext(); });
         }
     };
 
@@ -59,23 +63,117 @@ public class ScrollService extends AccessibilityService {
         h.post(() -> {
             long late = android.os.SystemClock.elapsedRealtime() - heard;
             if (late > 150) Diag.log("η εντολή περίμενε " + late + " ms");
-            if (c == Commands.Cmd.STOP) { halt(); say("⏸  STOP"); Diag.log("εντολή STOP"); return; } // πρώτα σταματάει
+            if (c == Commands.Cmd.STOP) { halt(); say("⏸  STOP"); Diag.log("εντολή STOP"); } // πρώτα σταματάει
             String f = front();
+            if (c == Commands.Cmd.STOP) {
+                if (hasStories(f)) where(f, w -> { if (w == Where.STORY) hold(); });
+                return;
+            }
             Diag.log("εντολή " + c + ", μπροστά είναι " + f);
             if (!APPS.contains(f) || f.isEmpty()) { say(getString(R.string.pill_open)); return; }
             if (c == Commands.Cmd.NEXT) {
                 scrolling = true;
-                say("▼  NEXT");
-                swipeNext();
                 schedule();
+                where(f, w -> {
+                    say(w == Where.STORY ? "▶  NEXT" : "▼  NEXT");
+                    if (w == Where.STORY) tapNext(); else if (w == Where.VIDEO) swipeNext();
+                });
             } else if (c == Commands.Cmd.LIKE) {
-                // Σε live το διπλό πάτημα θα έμπαινε μέσα στη μετάδοση
-                liveUntil = android.os.SystemClock.elapsedRealtime() + 250;
-                if (isLive(getRootInActiveWindow(), 0)) { say(getString(R.string.pill_live)); return; }
-                doubleTap();
-                say("♥  LIKE");
-                if (scrolling) schedule(); // το βίντεο μένει ολόκληρο τον χρόνο του μετά το like
+                if (hasStories(f)) { where(f, w -> {
+                    if (w == Where.VIDEO) like(); else if (w == Where.STORY) likeStory(f); else say(getString(R.string.pill_nolike));
+                }); return; }
+                like();
             }
+        });
+    }
+
+    private void like() {
+        // Σε live το διπλό πάτημα θα έμπαινε μέσα στη μετάδοση
+        liveUntil = android.os.SystemClock.elapsedRealtime() + 250;
+        if (isLive(getRootInActiveWindow(), 0)) { say(getString(R.string.pill_live)); return; }
+        doubleTap();
+        say("♥  LIKE");
+        if (scrolling) schedule(); // το βίντεο μένει ολόκληρο τον χρόνο του μετά το like
+    }
+
+    // --- Instagram: άλλη κίνηση στα story, άλλη στα Reels, καμία στις συνομιλίες
+
+    private enum Where { VIDEO, STORY, CHAT }
+    private interface Then { void go(Where w); }
+    private final ExecutorService look = Executors.newSingleThreadExecutor();
+    private volatile Where last = Where.VIDEO;
+    private int ask = 0;
+
+    /** Το TikTok δεν έχει τέτοιες οθόνες εδώ: δεν ρωτάει τίποτα και δεν καθυστερεί. */
+    private static boolean hasStories(String f) {
+        return f.equals("com.instagram.android") || (!f.isEmpty() && f.equals(BuildConfig.CI_TARGET));
+    }
+
+    /** Ρωτάει σε ποια οθόνη είναι, σε άλλο νήμα. Αν το Instagram αργεί πάνω από μισό δευτ., πάει με την τελευταία απάντηση. */
+    private void where(final String f, final Then then) {
+        if (!hasStories(f)) { then.go(Where.VIDEO); return; }
+        final int me = ++ask;
+        final boolean[] done = {false};
+        final long t0 = android.os.SystemClock.elapsedRealtime();
+        final Runnable late = () -> {
+            if (done[0]) return;
+            done[0] = true;
+            Diag.log("η οθόνη άργησε, πάω με " + last);
+            if (me == ask) then.go(last);
+        };
+        h.postDelayed(late, 500);
+        look.execute(() -> {
+            Where w = last;
+            try {
+                AccessibilityNodeInfo r = getRootInActiveWindow();
+                w = find(r, f, "reel_viewer_root") != null ? Where.STORY
+                        : find(r, f, "row_thread_composer_edittext") != null || find(r, f, "message_list") != null ? Where.CHAT : Where.VIDEO;
+            } catch (Throwable t) { Diag.log("οθόνη: " + t); }
+            final Where got = w;
+            last = got;
+            h.post(() -> {
+                h.removeCallbacks(late);
+                if (done[0]) return;
+                done[0] = true;
+                Diag.log("οθόνη " + got + " σε " + (android.os.SystemClock.elapsedRealtime() - t0) + " ms");
+                if (me == ask) then.go(got); // αν ήρθε νεότερη εντολή, ισχύει εκείνη
+            });
+        });
+    }
+
+    private AccessibilityNodeInfo find(AccessibilityNodeInfo r, String f, String id) {
+        if (r == null) return null;
+        for (AccessibilityNodeInfo n : r.findAccessibilityNodeInfosByViewId(f + ":id/" + id)) if (n.isVisibleToUser()) return n;
+        return null;
+    }
+
+    /** Επόμενη εικόνα του story: ένα πάτημα στη δεξιά άκρη. Η κίνηση προς τα πάνω εκεί ανοίγει τις αντιδράσεις. */
+    private void tapNext() {
+        Point s = size();
+        Path p = new Path();
+        p.moveTo(s.x * 0.93f, s.y * 0.40f);
+        send(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 0, 50)).build(), "επόμενο story");
+    }
+
+    /** Το story περιμένει όσο το κρατάς πατημένο· το κρατάει έως ένα λεπτό ή μέχρι την επόμενη κίνηση. */
+    private void hold() {
+        Point s = size();
+        Path p = new Path();
+        p.moveTo(s.x * 0.93f, s.y * 0.40f);
+        send(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 0,
+                Math.min(59000, GestureDescription.getMaxGestureDuration()))).build(), "κράτημα story");
+    }
+
+    /** Στο story το διπλό πάτημα θα προσπερνούσε δύο εικόνες· πατάει την καρδιά του, και ποτέ δεύτερη φορά. */
+    private void likeStory(final String f) {
+        look.execute(() -> {
+            boolean ok = false;
+            try {
+                AccessibilityNodeInfo n = find(getRootInActiveWindow(), f, "toolbar_like_button");
+                ok = n != null && (n.isSelected() || n.performAction(AccessibilityNodeInfo.ACTION_CLICK));
+                Diag.log("καρδιά story: " + (n == null ? "δεν υπάρχει" : n.isSelected() ? "είχε ήδη" : ok ? "έγινε" : "ΔΕΝ ΣΤΑΛΘΗΚΕ"));
+            } catch (Throwable t) { Diag.log("καρδιά story: " + t); }
+            say(ok ? "♥  LIKE" : getString(R.string.pill_nolike));
         });
     }
 
@@ -92,11 +190,6 @@ public class ScrollService extends AccessibilityService {
         return r == null ? "άγνωστο" : String.valueOf(r.getPackageName());
     }
 
-    private boolean inApp() {
-        String f = front();
-        return !f.isEmpty() && APPS.contains(f);
-    }
-
     private void send(GestureDescription g, final String what) {
         boolean ok = dispatchGesture(g, new GestureResultCallback() {
             @Override public void onCompleted(GestureDescription d) { Diag.log("κίνηση " + what + ": έγινε"); }
@@ -111,6 +204,7 @@ public class ScrollService extends AccessibilityService {
         say("Δοκιμή scroll σε 6 δευτ.");
         h.postDelayed(() -> command(Commands.Cmd.NEXT), 6000);
         if (!BuildConfig.CI_TARGET.isEmpty()) h.postDelayed(() -> command(Commands.Cmd.LIKE), 10800);
+        if (!BuildConfig.CI_TARGET.isEmpty()) h.postDelayed(() -> command(Commands.Cmd.STOP), 12500);
         h.postDelayed(() -> { halt(); if (!ListenService.running) hidePill(); }, 12000);
     }
 
