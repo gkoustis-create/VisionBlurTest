@@ -56,23 +56,23 @@ public class EngineTest {
         for (int i = 0; i < 3; i++) {
             long t = System.currentTimeMillis();
             Judge.Verdict r = Judge.judge(e, v, true, 0.30f, own.get(i), 100);
-            Log.i("VS_TEST", "own " + r.describe() + " " + (System.currentTimeMillis() - t) + "ms");
+            Log.i("VS_TEST", "own " + r.cmd + " " + r.accepted + " " + r.score + " " + (System.currentTimeMillis() - t) + "ms");
             assertEquals(want[i], r.cmd);
-            assertTrue(r.describe(), r.accepted);
+            assertTrue(r.cmd + " " + r.accepted + " " + r.score, r.accepted);
         }
         // Χαμηλά, στη στάθμη που έδωσε το S10 (μέγιστο 0,004-0,007)
         List<float[]> low = words("own.wav", 0.03f);
         assertEquals(3, low.size());
         for (int i = 0; i < 3; i++) {
             Judge.Verdict r = Judge.judge(e, v, true, 0.30f, low.get(i), 100);
-            Log.i("VS_TEST", "low " + r.describe());
+            Log.i("VS_TEST", "low " + r.cmd + " " + r.accepted + " " + r.score);
             assertEquals(want[i], r.cmd);
-            assertTrue(r.describe(), r.accepted);
+            assertTrue(r.cmd + " " + r.accepted + " " + r.score, r.accepted);
         }
         int refused = 0;
         for (float[] w : other) {
             Judge.Verdict r = Judge.judge(e, v, true, 0.30f, w, 100);
-            Log.i("VS_TEST", "other " + r.describe());
+            Log.i("VS_TEST", "other " + r.cmd + " " + r.accepted + " " + r.score);
             if (!r.accepted) refused++;
         }
         // Το κλείδωμα είναι χαλαρό σε τόσο σύντομες λέξεις: κόβει τις περισσότερες ξένες, όχι όλες
