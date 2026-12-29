@@ -25,7 +25,7 @@ public class Story extends Activity {
         setContentView(f);
         GestureDetector g = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
             @Override public boolean onDown(MotionEvent e) { return true; }
-            @Override public boolean onSingleTapUp(MotionEvent e) { log(e.getRawX() > getResources().getDisplayMetrics().widthPixels * 0.7f ? "next" : "WRONG tap"); return true; }
+            @Override public boolean onSingleTapUp(MotionEvent e) { float x = e.getRawX() / getResources().getDisplayMetrics().widthPixels; log(x > 0.7f ? "next" : x < 0.25f ? "prev" : "WRONG tap"); return true; }
             @Override public boolean onFling(MotionEvent a, MotionEvent c, float x, float y) { log("WRONG swipe"); return true; }
             @Override public void onLongPress(MotionEvent e) { log("pause"); }
         });

@@ -23,7 +23,7 @@ final class Store {
     static int source(Context c) { return p(c).getInt("source", 0); }
     static boolean echo(Context c) { return false; }
     static boolean duck(Context c) { return false; }
-    static boolean enrolled(Context c) { return p(c).getBoolean("enrolled3", false); }
+    static boolean enrolled(Context c) { return p(c).getBoolean("enrolled3", false) && p(c).contains("print_BACK"); } // όποιος είχε την παλιά έκδοση μαθαίνει μόνο το «back»
 
     static class Voice {
         final Map<Commands.Cmd, List<float[]>> prints = new HashMap<>();

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="service_description">Performs only three voice commands inside TikTok and Instagram: next (next video), stop (stay on this video) and like (double tap on the video). It does nothing else.</string>
+    <string name="service_description">Performs only four voice commands inside TikTok and Instagram: next (next video), stop (stay on this video), back (previous video) and like (double tap on the video, or the heart of a story). It does nothing else.</string>
     <string name="tagline">Scroll videos with your voice</string>
     <string name="mic_why">To hear you, it needs the microphone.\n\nYour voice never leaves your phone. The app has no internet access at all.</string>
     <string name="mic_open">Allow microphone</string>
@@ -28,6 +28,7 @@
     <string name="state_on">Listening. Open TikTok or Instagram</string>
     <string name="word_next">next video, then keeps going</string>
     <string name="word_stop">stays on this video</string>
+    <string name="word_back">goes back and stays there</string>
     <string name="word_like">likes the video</string>
     <string name="every">Next video every</string>
     <string name="seconds">%1$d sec</string>
@@ -48,5 +49,5 @@
     <string name="pill_other">🎤 %1$s – different voice</string>
     <string name="note_channel">Voice commands</string>
     <string name="note_title">Tok &amp; Scroll is listening</string>
-    <string name="note_text">Say next, stop or like</string>
+    <string name="note_text">Say next, stop, back or like</string>
 </resources>

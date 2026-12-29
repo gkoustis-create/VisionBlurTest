@@ -7,7 +7,7 @@ import com.k2fsa.sherpa.onnx.*;
 
 /** Η αναγνώριση: ήχος λέξης -> κείμενο, και ήχος λέξης -> αποτύπωμα φωνής. Χωρίς ίντερνετ. */
 final class Engine {
-    /** Πόσο «περιμένει» η μηχανή να ακούσει τις τρεις λέξεις. */
+    /** Πόσο «περιμένει» η μηχανή να ακούσει τις τέσσερις λέξεις. */
     private static final float HOT = 6f;
     private static Engine instance;
     private final OnlineRecognizer asr;
@@ -41,7 +41,7 @@ final class Engine {
     synchronized String hear(float[] w) {
         float[] x = new float[4800 + w.length + 9600];
         System.arraycopy(w, 0, x, 4800, w.length);
-        OnlineStream s = asr.createStream("NEXT/STOP/LIKE");
+        OnlineStream s = asr.createStream("NEXT/STOP/LIKE/BACK");
         try {
             s.acceptWaveform(x, Segmenter.RATE);
             while (asr.isReady(s)) asr.decode(s);

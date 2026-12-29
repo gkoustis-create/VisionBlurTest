@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="service_description">Εκτελεί μόνο τρεις φωνητικές εντολές μέσα στο TikTok και στο Instagram: next (επόμενο βίντεο), stop (μένει στο βίντεο) και like (διπλό πάτημα στο βίντεο). Δεν κάνει τίποτα άλλο.</string>
+    <string name="service_description">Εκτελεί μόνο τέσσερις φωνητικές εντολές μέσα στο TikTok και στο Instagram: next (επόμενο βίντεο), stop (μένει στο βίντεο), back (προηγούμενο βίντεο) και like (διπλό πάτημα στο βίντεο ή η καρδιά στο story). Δεν κάνει τίποτα άλλο.</string>
     <string name="tagline">Scroll στα βίντεο με τη φωνή σου</string>
     <string name="mic_why">Για να σε ακούει χρειάζεται το μικρόφωνο.\n\nΗ φωνή σου δεν φεύγει από το κινητό. Η εφαρμογή δεν έχει καν άδεια για ίντερνετ.</string>
     <string name="mic_open">Άνοιγμα μικροφώνου</string>
@@ -28,6 +28,7 @@
     <string name="state_on">Σε ακούει. Άνοιξε TikTok ή Instagram</string>
     <string name="word_next">επόμενο βίντεο και συνεχίζει</string>
     <string name="word_stop">μένει στο βίντεο</string>
+    <string name="word_back">προηγούμενο βίντεο και μένει</string>
     <string name="word_like">κάνει like στο βίντεο</string>
     <string name="every">Επόμενο βίντεο κάθε</string>
     <string name="seconds">%1$d δευτ.</string>
@@ -48,5 +49,5 @@
     <string name="pill_other">🎤 %1$s – άλλη φωνή</string>
     <string name="note_channel">Φωνητικές εντολές</string>
     <string name="note_title">Το Tok &amp; Scroll ακούει</string>
-    <string name="note_text">Πες next, stop ή like</string>
+    <string name="note_text">Πες next, stop, back ή like</string>
 </resources>

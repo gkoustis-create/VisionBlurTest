@@ -25,7 +25,7 @@ import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** Κλειδωμένο σε τρεις κινήσεις: επόμενο βίντεο, στάση, ένα like. Μόνο μέσα στο TikTok και στο Instagram. */
+/** Κλειδωμένο σε τέσσερις κινήσεις: επόμενο, προηγούμενο, στάση, ένα like. Μόνο μέσα στο TikTok και στο Instagram. */
 public class ScrollService extends AccessibilityService {
     static volatile ScrollService instance;
     private static final Set<String> APPS = new HashSet<>(Arrays.asList("com.zhiliaoapp.musically", "com.ss.android.ugc.trill", "com.instagram.android", BuildConfig.CI_TARGET));
@@ -76,7 +76,13 @@ public class ScrollService extends AccessibilityService {
                 schedule();
                 where(f, w -> {
                     say(w == Where.STORY ? "▶  NEXT" : "▼  NEXT");
-                    if (w == Where.STORY) tapNext(); else if (w == Where.VIDEO) swipeNext(); else if (w == Where.FEED) nextPost(f, 4, ask);
+                    if (w == Where.STORY) tapStory(0.93f); else if (w == Where.VIDEO) swipeNext(); else if (w == Where.FEED) nextPost(f, 4, ask);
+                });
+            } else if (c == Commands.Cmd.BACK) {
+                halt(); // γύρισε για να δει κάτι: μένει εκεί μέχρι το επόμενο next
+                where(f, w -> {
+                    say(w == Where.STORY ? "◀  BACK" : "▲  BACK");
+                    if (w == Where.STORY) tapStory(0.07f); else if (w == Where.VIDEO) swipe(true); else if (w == Where.FEED) previousPost(f, 6, ask, 0);
                 });
             } else if (c == Commands.Cmd.LIKE) {
                 if (hasStories(f)) { where(f, w -> {
@@ -178,27 +184,62 @@ public class ScrollService extends AccessibilityService {
         });
     }
 
-    /** Σύρσιμο ακριβώς τόσο: στο τέλος το δάχτυλο κινείται μόνο στο πλάι, ώστε η λίστα να μην πάρει φόρα. */
+    /** Προηγούμενη ανάρτηση: ανεβαίνει μέχρι να φανεί η αρχή της και τη φέρνει στην κορυφή. cur = πού περιμένει τη σημερινή. */
+    private void previousPost(final String f, final int tries, final int me, final int cur) {
+        look.execute(() -> {
+            try {
+                AccessibilityNodeInfo r = getRootInActiveWindow(), list = null;
+                if (r == null || me != ask) return;
+                for (AccessibilityNodeInfo n : r.findAccessibilityNodeInfosByViewId("android:id/list")) if (n.isVisibleToUser()) { list = n; break; }
+                if (list == null) { h.post(() -> swipe(true)); return; }
+                Rect l = new Rect(), b = new Rect();
+                list.getBoundsInScreen(l);
+                int found = -1, part = 0, whole = 0;
+                for (AccessibilityNodeInfo n : r.findAccessibilityNodeInfosByViewId(f + ":id/row_feed_profile_header")) {
+                    if (!n.isVisibleToUser()) continue;
+                    n.getBoundsInScreen(b);
+                    whole = Math.max(whole, b.height());
+                    // η πιο χαμηλή κεφαλίδα που είναι πάνω από τη σημερινή ανάρτηση
+                    if (b.top - l.top < cur - l.height() * 0.08f && b.top - l.top > found) { found = b.top - l.top; part = b.height(); }
+                }
+                if (found >= 0) {
+                    int go = found > 4 ? found : part - whole; // μισοκομμένη στην κορυφή: λίγο ακόμα πάνω
+                    Diag.log("προηγούμενη ανάρτηση: αρχίζει σε " + found + ", διορθώνω " + go);
+                    if (Math.abs(go) > 8) drag(l, go);
+                    return;
+                }
+                // Στην κορυφή της ροής το σύρσιμο θα έκανε ανανέωση και θα χανόταν ό,τι έβλεπες
+                if (tries <= 0 || !list.getActionList().contains(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD)) {
+                    Diag.log("προηγούμενη ανάρτηση: είναι η πρώτη"); return;
+                }
+                final int up = Math.round(l.height() * 0.5f);
+                drag(l, -up);
+                h.postDelayed(() -> { if (me == ask) previousPost(f, tries - 1, me, cur + up); }, 850);
+            } catch (Throwable t) { Diag.log("προηγούμενη ανάρτηση: " + t); }
+        });
+    }
+
+    /** Σύρσιμο ακριβώς τόσο (αρνητικό = προς τα πίσω): στο τέλος το δάχτυλο κινείται μόνο στο πλάι, ώστε η λίστα να μην πάρει φόρα. */
     private void drag(Rect l, int dist) {
-        float x = l.centerX(), y = l.top + l.height() * 0.84f;
-        dist += android.view.ViewConfiguration.get(this).getScaledTouchSlop(); // όσο χάνεται μέχρι να πιάσει το σύρσιμο
+        float x = l.centerX(), y = l.top + l.height() * (dist < 0 ? 0.22f : 0.84f);
+        dist += (dist < 0 ? -1 : 1) * android.view.ViewConfiguration.get(this).getScaledTouchSlop(); // όσο χάνεται μέχρι να πιάσει το σύρσιμο
         Path p = new Path();
         p.moveTo(x, y);
         y -= dist;
         p.lineTo(x, y);
         float side = 0;
         for (int i = 0; i < 4; i++) { p.lineTo(x + (i % 2 == 0 ? 80 : 0), y); side += 80; }
-        int ms = Math.max(300, Math.round((dist + side) / 2.2f)); // το πλάι κρατάει ~145 ms
+        int ms = Math.max(300, Math.round((Math.abs(dist) + side) / 2.2f)); // το πλάι κρατάει ~145 ms
         if (ms > 640) ms = 640;
         send(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 0, ms)).build(), "ανάρτηση");
     }
 
-    /** Επόμενη εικόνα του story: ένα πάτημα στη δεξιά άκρη. Η κίνηση προς τα πάνω εκεί ανοίγει τις αντιδράσεις. */
-    private void tapNext() {
+    /** Στο story ένα πάτημα στη δεξιά άκρη πάει στην επόμενη εικόνα και στην αριστερή στην προηγούμενη. Η κίνηση προς τα πάνω εκεί ανοίγει τις αντιδράσεις. */
+    private void tapStory(float x) {
         Point s = size();
         Path p = new Path();
         p.moveTo(s.x * 0.93f, s.y * 0.40f);
-        send(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 0, 50)).build(), "επόμενο story");
+        send(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 0, 50)).build(), x > 0.5f ? "επόμενο story" : "προηγούμενο story");
     }
 
     /** Το story περιμένει όσο το κρατάς πατημένο· το κρατάει έως ένα λεπτό ή μέχρι την επόμενη κίνηση. */
@@ -250,6 +291,7 @@ public class ScrollService extends AccessibilityService {
         say("Δοκιμή scroll σε 6 δευτ.");
         h.postDelayed(() -> command(Commands.Cmd.NEXT), 6000);
         if (!BuildConfig.CI_TARGET.isEmpty()) h.postDelayed(() -> command(Commands.Cmd.LIKE), 10800);
+        if (!BuildConfig.CI_TARGET.isEmpty()) h.postDelayed(() -> command(Commands.Cmd.BACK), 15000);
         if (!BuildConfig.CI_TARGET.isEmpty()) h.postDelayed(() -> command(Commands.Cmd.STOP), 12500);
         h.postDelayed(() -> { halt(); if (!ListenService.running) hidePill(); }, 12000);
     }
@@ -266,21 +308,24 @@ public class ScrollService extends AccessibilityService {
      * Επόμενο βίντεο. Αλλάζει σημείο κάθε φορά: σε αναρτήσεις με φωτογραφίες η κίνηση σε ένα σημείο μπορεί να χαθεί,
      * οπότε η επόμενη περνάει από αλλού. ΔΕΝ διαβάζει την οθόνη, γιατί αυτό καθυστερούσε τις εντολές κατά δευτερόλεπτα.
      */
-    private void swipeNext() {
+    private void swipeNext() { swipe(false); }
+
+    private void swipe(boolean back) {
         switch (way++ % 3) {
-            case 0: swipe(0.42f + rnd.nextFloat() * 0.16f, 0.74f, 0.30f, 260); break;
-            case 1: swipe(0.22f + rnd.nextFloat() * 0.08f, 0.84f, 0.34f, 300); break; // από τη λεζάντα
-            default: swipe(0.76f + rnd.nextFloat() * 0.04f, 0.80f, 0.28f, 280);        // δεξιά, όπως με τον αντίχειρα
+            case 0: swipe(0.42f + rnd.nextFloat() * 0.16f, 0.74f, 0.30f, 260, back); break;
+            case 1: swipe(0.22f + rnd.nextFloat() * 0.08f, 0.84f, 0.34f, 300, back); break; // από τη λεζάντα
+            default: swipe(0.76f + rnd.nextFloat() * 0.04f, 0.80f, 0.28f, 280, back);        // δεξιά, όπως με τον αντίχειρα
         }
     }
 
-    private void swipe(float x, float from, float to, int ms) {
+    private void swipe(float x, float from, float to, int ms, boolean back) {
+        if (back) { float t = from; from = to; to = t; }
         Point s = size();
         Path p = new Path();
         p.moveTo(s.x * x, s.y * from);
         p.lineTo(s.x * x, s.y * to);
         send(new GestureDescription.Builder()
-                .addStroke(new GestureDescription.StrokeDescription(p, 0, ms)).build(), "scroll");
+                .addStroke(new GestureDescription.StrokeDescription(p, 0, ms)).build(), back ? "πίσω" : "scroll");
     }
 
     private void doubleTap() {

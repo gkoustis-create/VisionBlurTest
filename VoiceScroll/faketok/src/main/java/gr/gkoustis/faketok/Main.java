@@ -30,7 +30,7 @@ public class Main extends Activity {
         }).start();
         GestureDetector g = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
             @Override public boolean onDown(MotionEvent e) { return true; }
-            @Override public boolean onFling(MotionEvent a, MotionEvent c, float vx, float vy) { if (vy < 0) {
+            @Override public boolean onFling(MotionEvent a, MotionEvent c, float vx, float vy) { if (vy > 0) Log.i("FAKETOK", "FAKETOK prev"); if (vy < 0) {
                     float x = a.getRawX() / getResources().getDisplayMetrics().widthPixels;
                     if (x > 0.35f && x < 0.65f) Log.i("FAKETOK", "FAKETOK stuck on photos");
                     else { Log.i("FAKETOK", "FAKETOK scroll"); t.setText("@next_creator a video"); cap.setText("another caption"); log.append("scroll "); }

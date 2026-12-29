@@ -79,6 +79,17 @@ public class EngineTest {
         assertTrue("refused " + refused, refused >= 2);
     }
 
+    @Test public void knowsBack() throws Exception {
+        Engine e = Engine.get(InstrumentationRegistry.getInstrumentation().getTargetContext());
+        List<float[]> w = words("back.wav");
+        assertEquals(4, w.size());
+        for (float[] x : w) {
+            String t = e.hear(x);
+            Log.i("VS_TEST", "back: " + t);
+            assertEquals(t, Commands.Cmd.BACK, Commands.match(t));
+        }
+    }
+
     private List<Commands.Cmd> stream(String wav) throws Exception {
         InputStream in = InstrumentationRegistry.getInstrumentation().getContext().getAssets().open(wav);
         ByteArrayOutputStream o = new ByteArrayOutputStream();

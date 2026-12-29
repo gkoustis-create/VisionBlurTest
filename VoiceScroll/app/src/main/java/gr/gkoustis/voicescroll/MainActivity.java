@@ -25,7 +25,7 @@ import java.util.Locale;
 /** Ό,τι βλέπει ο πελάτης: μικρόφωνο → εκμάθηση → Προσβασιμότητα → ένα κουμπί. */
 public class MainActivity extends Activity {
     static final int BG = 0xFF101418, CARD = 0xFF1B2229, ACC = 0xFF2EC4A6, DIM = 0xFF9BA7B0, LINE = 0xFF2A333B;
-    private static final Commands.Cmd[] ALL = {Commands.Cmd.NEXT, Commands.Cmd.STOP, Commands.Cmd.LIKE};
+    private static final Commands.Cmd[] ALL = {Commands.Cmd.NEXT, Commands.Cmd.STOP, Commands.Cmd.BACK, Commands.Cmd.LIKE};
     /** Μόνο όσες λέξεις δεν έχει μάθει ακόμα. */
     private Commands.Cmd[] ORDER = ALL;
     private static final int TIMES = 3;
@@ -204,7 +204,7 @@ public class MainActivity extends Activity {
             feedback.setText(R.string.learn_again);
             return;
         }
-        for (Commands.Cmd k : ORDER) if (k != want && learning.alias.get(k).contains(heard)) {
+        for (Commands.Cmd k : ALL) if (k != want && learning.alias.get(k).contains(heard)) {
             feedback.setText(getString(R.string.learn_like, k.name().toLowerCase(Locale.ROOT)));
             return;
         }
@@ -260,6 +260,7 @@ public class MainActivity extends Activity {
         LinearLayout c = card();
         row(c, "next", 68, getString(R.string.word_next), false);
         row(c, "stop", 68, getString(R.string.word_stop), true);
+        row(c, "back", 68, getString(R.string.word_back), true);
         row(c, "like", 68, getString(R.string.word_like), true);
 
         LinearLayout s = card();
