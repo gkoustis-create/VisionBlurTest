@@ -29,7 +29,7 @@ import java.util.function.IntFunction;
 
 public class MainActivity extends Activity {
     private static final int BG = 0xFF101418, CARD = 0xFF1B2229, ACC = 0xFF2EC4A6, RED = 0xFFE5484D, DIM = 0xFF9BA7B0;
-    private static final Commands.Cmd[] ORDER = {Commands.Cmd.SCROLL, Commands.Cmd.STOP, Commands.Cmd.LIKE};
+    private static final Commands.Cmd[] ORDER = {Commands.Cmd.NEXT, Commands.Cmd.STOP, Commands.Cmd.LIKE};
     private static final int TIMES = 3;
 
     private final Handler h = new Handler(Looper.getMainLooper());
@@ -208,9 +208,10 @@ public class MainActivity extends Activity {
         meter = bar();
 
         LinearLayout c = card();
-        add(c, "«scroll»   επόμενο βίντεο και συνεχίζει μόνο του", 16, Color.WHITE);
+        add(c, "«next»   επόμενο βίντεο και συνεχίζει μόνο του", 16, Color.WHITE);
         add(c, "«stop»   μένει στο βίντεο", 16, Color.WHITE);
         add(c, "«like»   ένα like στο βίντεο που βλέπεις", 16, Color.WHITE);
+        add(c, "Όταν παίζει ήχος πες τα διπλά: «stop stop», «like like». Το «next» μία φορά.", 15, ACC);
 
         LinearLayout o = card();
         slider(o, 2, 30, Store.seconds(this), n -> "Αλλαγή βίντεο κάθε " + n + " δευτ.", n -> Store.p(this).edit().putInt("seconds", n).apply());
@@ -237,7 +238,7 @@ public class MainActivity extends Activity {
 
         button("Ξανά εκμάθηση φωνής", CARD, v -> {
             stopService(new Intent(this, ListenService.class));
-            Store.p(this).edit().putBoolean("enrolled", false).apply();
+            Store.p(this).edit().putBoolean("enrolled2", false).apply();
             show();
         });
     }

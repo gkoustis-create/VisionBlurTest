@@ -40,7 +40,7 @@ public class EngineTest {
     @Test public void learnsAndObeys() throws Exception {
         Context c = InstrumentationRegistry.getInstrumentation().getTargetContext();
         Engine e = Engine.get(c);
-        Commands.Cmd[] order = {Commands.Cmd.SCROLL, Commands.Cmd.STOP, Commands.Cmd.LIKE};
+        Commands.Cmd[] order = {Commands.Cmd.NEXT, Commands.Cmd.STOP, Commands.Cmd.LIKE};
         Store.Voice v = new Store.Voice();
         List<float[]> en = words("enroll.wav");
         assertEquals(9, en.size());
@@ -50,7 +50,7 @@ public class EngineTest {
         }
         Store.saveVoice(c, v);
         v = Store.loadVoice(c);
-        Commands.Cmd[] want = {Commands.Cmd.LIKE, Commands.Cmd.SCROLL, Commands.Cmd.STOP};
+        Commands.Cmd[] want = {Commands.Cmd.LIKE, Commands.Cmd.NEXT, Commands.Cmd.STOP};
         List<float[]> own = words("own.wav"), other = words("other.wav");
         assertEquals(3, own.size());
         for (int i = 0; i < 3; i++) {
@@ -74,5 +74,30 @@ public class EngineTest {
             Log.i("VS_TEST", "other " + r.describe());
             assertFalse(r.describe(), r.accepted);
         }
+    }
+
+    private List<Commands.Cmd> stream(String wav) throws Exception {
+        InputStream in = InstrumentationRegistry.getInstrumentation().getContext().getAssets().open(wav);
+        ByteArrayOutputStream o = new ByteArrayOutputStream();
+        byte[] b = new byte[8192];
+        for (int r; (r = in.read(b)) > 0; ) o.write(b, 0, r);
+        byte[] a = o.toByteArray();
+        float[] x = new float[(a.length - 44) / 2];
+        for (int i = 0; i < x.length; i++) x[i] = (short) ((a[44 + 2 * i] & 255) | (a[45 + 2 * i] << 8)) / 32768f;
+        Engine e = Engine.get(InstrumentationRegistry.getInstrumentation().getTargetContext());
+        List<Commands.Cmd> out = new ArrayList<>();
+        int hold = 0;
+        for (int i = 0; i + 24000 <= x.length; i += 8000, hold--) {
+            Commands.Cmd c = Commands.inNoise(e.hearWindow(Arrays.copyOfRange(x, i, i + 24000)));
+            if (c == null || (hold > 0 && out.get(out.size() - 1) == c)) continue;
+            out.add(c); hold = 5;
+        }
+        Log.i("VS_TEST", wav + " " + out);
+        return out;
+    }
+
+    @Test public void hearsOverVideo() throws Exception {
+        assertEquals(Arrays.asList(Commands.Cmd.NEXT, Commands.Cmd.STOP, Commands.Cmd.LIKE), stream("noisy.wav"));
+        assertTrue(stream("video.wav").isEmpty());
     }
 }

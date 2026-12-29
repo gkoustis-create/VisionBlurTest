@@ -14,6 +14,8 @@ import android.media.audiofx.AcousticEchoCanceler;
 final class Mic {
     interface Listener {
         void onWord(float[] word, float loudness);
+        /** Τα τελευταία 1,5 δευτ. ήχου, κάθε μισό δευτερόλεπτο. */
+        default void onWindow(float[] window) { }
         void onLevel(float level);
         void onError(String msg);
     }
@@ -39,6 +41,7 @@ final class Mic {
         thread.start();
     }
 
+    private static final int WIN = 24000;
     private static final int STOP = 0, SWITCH = 1, SILENT = 2;
 
     static boolean speakerPlays(Context c) {
@@ -76,6 +79,8 @@ final class Mic {
                 short[] s = new short[Segmenter.FRAME];
                 float[] f = new float[Segmenter.FRAME];
                 int n = 0;
+                float[] ring = new float[WIN];
+                float loudest = 0;
                 while (on) {
                     int got = 0;
                     while (on && got < s.length) {
@@ -86,11 +91,20 @@ final class Mic {
                     if (!on) break;
                     for (int i = 0; i < f.length; i++) f[i] = s[i] / 32768f;
                     for (short v : s) if (v != 0) { anySound = true; break; }
+                    System.arraycopy(f, 0, ring, ((n % (WIN / Segmenter.FRAME)) * Segmenter.FRAME), Segmenter.FRAME);
                     float[] w = seg.push(f);
+                    loudest = Math.max(loudest * 0.97f, seg.level());
                     max = Math.max(max, seg.level()); sum += seg.level();
                     String no = seg.takeReject();
                     if (no != null) { Diag.ignored++; Diag.log("ήχος που δεν ελέγχθηκε: " + no); }
                     if (++n % 5 == 0) l.onLevel(seg.level());
+                    if (n % 25 == 0 && n >= WIN / Segmenter.FRAME && loudest > seg.minLevel) {
+                        int at = (n % (WIN / Segmenter.FRAME)) * Segmenter.FRAME;
+                        float[] x = new float[WIN];
+                        System.arraycopy(ring, at, x, 0, WIN - at);
+                        System.arraycopy(ring, 0, x, WIN - at, at);
+                        l.onWindow(x);
+                    }
                     if (n % 150 == 0) {
                         Diag.log(String.format(java.util.Locale.US, "ήχος 3 δευτ: μέσος %.4f μέγιστος %.4f, ένταση βίντεο %d%s", sum / 150, max,
                                 ((AudioManager) c.getSystemService(Context.AUDIO_SERVICE)).getStreamVolume(AudioManager.STREAM_MUSIC), silenced(rec) ? " ΤΟ ANDROID ΕΚΛΕΙΣΕ ΤΟ ΜΙΚΡΟΦΩΝΟ" : ""));

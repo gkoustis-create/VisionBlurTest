@@ -49,7 +49,7 @@ public class ListenService extends Service {
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
         PendingIntent stop = PendingIntent.getService(this, 1, new Intent(this, ListenService.class).setAction("stop"), PendingIntent.FLAG_IMMUTABLE);
         Notification n = b.setSmallIcon(android.R.drawable.ic_btn_speak_now).setContentTitle("Το Tok & Scroll ακούει")
-                .setContentText("Πες scroll, stop ή like").setContentIntent(open).setOngoing(true)
+                .setContentText("Πες next, stop ή like").setContentIntent(open).setOngoing(true)
                 .addAction(new Notification.Action.Builder(null, "Κλείσιμο", stop).build()).build();
         try {
             if (Build.VERSION.SDK_INT >= 30) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
@@ -76,14 +76,33 @@ public class ListenService extends Service {
                 Diag.log(String.format(java.util.Locale.US, v.cmd + " %dms, %.1fx πάνω από γύρω, ομοιότητα %.2f, όριο %.2f", w.length / 16, loud, v.score, v.need));
                 note(v.describe());
                 ScrollService s = ScrollService.instance;
-                if (v.accepted && s != null) s.command(v.cmd);
+                if (v.accepted && s != null) fire(s, v.cmd);
                 else if (s != null) s.say("🎤 " + v.describe());
                 else if (v.accepted) note("Η Προσβασιμότητα είναι κλειστή");
+            }
+            @Override public void onWindow(float[] w) {
+                if (!Mic.speakerPlays(ListenService.this)) return; // σε ησυχία αρκεί ο κανονικός έλεγχος με τη φωνή σου
+                Commands.Cmd c = Commands.inNoise(Engine.get(ListenService.this).hearWindow(w));
+                ScrollService s = ScrollService.instance;
+                if (c == null || !running || s == null) return;
+                if (fire(s, c)) note(c + " ✓ (μέσα σε ήχο)");
             }
             @Override public void onLevel(float l) { level = l; }
             @Override public void onError(String m) { note(m); stopSelf(); }
         });
         return START_NOT_STICKY;
+    }
+
+    private Commands.Cmd last;
+    private long lastAt;
+
+    /** Η ίδια εντολή ακούγεται και από τους δύο ελέγχους· εκτελείται μία φορά. */
+    private boolean fire(ScrollService s, Commands.Cmd c) {
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (c == last && now - lastAt < 2200) return false;
+        last = c; lastAt = now;
+        s.command(c);
+        return true;
     }
 
     // --- χαμήλωμα του βίντεο όσο ακούει· στο κλείσιμο επιστρέφει όπως ήταν

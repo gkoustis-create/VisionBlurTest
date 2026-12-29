@@ -51,9 +51,9 @@ public class ScrollService extends AccessibilityService {
             Diag.log("εντολή " + c + ", μπροστά είναι " + front());
             if (c == Commands.Cmd.STOP) { halt(); say("⏸  STOP"); return; }
             if (!inTikTok()) { say("Άνοιξε το TikTok"); return; }
-            if (c == Commands.Cmd.SCROLL) {
+            if (c == Commands.Cmd.NEXT) {
                 scrolling = true;
-                say("▼  SCROLL");
+                say("▼  NEXT");
                 swipeNext();
                 schedule();
             } else if (c == Commands.Cmd.LIKE) {
@@ -94,7 +94,7 @@ public class ScrollService extends AccessibilityService {
     void testScroll() {
         Diag.log("δοκιμή κίνησης σε 6 δευτ.");
         say("Δοκιμή scroll σε 6 δευτ.");
-        h.postDelayed(() -> command(Commands.Cmd.SCROLL), 6000);
+        h.postDelayed(() -> command(Commands.Cmd.NEXT), 6000);
         if (!BuildConfig.CI_TARGET.isEmpty()) h.postDelayed(() -> command(Commands.Cmd.LIKE), 8000);
         h.postDelayed(() -> { halt(); if (!ListenService.running) hidePill(); }, 11000);
     }

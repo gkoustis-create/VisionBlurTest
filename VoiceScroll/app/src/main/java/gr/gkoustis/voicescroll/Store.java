@@ -20,7 +20,7 @@ final class Store {
     static float strict(Context c) { return p(c).getInt("strict", 25) / 100f; }
     static boolean echo(Context c) { return p(c).getBoolean("echo2", false); }
     static boolean duck(Context c) { return p(c).getBoolean("duck", true); }
-    static boolean enrolled(Context c) { return p(c).getBoolean("enrolled", false); }
+    static boolean enrolled(Context c) { return p(c).getBoolean("enrolled2", false); }
 
     static class Voice {
         final Map<Commands.Cmd, List<float[]>> prints = new HashMap<>();
@@ -44,7 +44,7 @@ final class Store {
             e.putString("print_" + k, b.toString());
             e.putString("alias_" + k, String.join("|", v.alias.get(k)));
         }
-        e.putBoolean("enrolled", true).apply();
+        e.putBoolean("enrolled2", true).apply();
     }
 
     static Voice loadVoice(Context c) {

@@ -5,11 +5,10 @@ import java.util.regex.Pattern;
 
 /** Οι ΤΡΕΙΣ μόνο εντολές της εφαρμογής. Ό,τι άλλο ακουστεί, αγνοείται. */
 public final class Commands {
-    public enum Cmd { SCROLL, STOP, LIKE }
+    public enum Cmd { NEXT, STOP, LIKE }
 
     // Πώς γράφει η μηχανή την κάθε λέξη, ανάλογα με την προφορά
-    private static final Pattern SCROLL = Pattern.compile(
-            "SCR\\w+|SCAR\\w+|SCUR\\w+|SCORR\\w+|SCHOOL|SKIR\\w+|SKULL|STROLL|SPRAWL|GROLL|GROW(L|N|LED|LS|ING)?|CRAWL(ED)?|CORAL|CORRAL|CRUEL|GIRL|GRAWL|KROLL|ROLL(ED)?");
+    private static final Pattern NEXT = Pattern.compile("NEXT\\w*|NECKS?|NEST|NETS?|EXIT|TEXTS?|CONNECTS?");
     private static final Pattern STOP = Pattern.compile("STOP\\w*|STEP|STUFF|SOP|STUB|STAPH?|STOUT");
     private static final Pattern LIKE = Pattern.compile("LIKE[SD]?|LIGHT|LAKE|BLAKE|FLAKE|LIFE|LICK|LYKE|ALIKE");
 
@@ -26,7 +25,7 @@ public final class Commands {
     }
 
     private static Cmd one(String w) {
-        if (SCROLL.matcher(w).matches()) return Cmd.SCROLL;
+        if (NEXT.matcher(w).matches()) return Cmd.NEXT;
         if (STOP.matcher(w).matches()) return Cmd.STOP;
         if (LIKE.matcher(w).matches()) return Cmd.LIKE;
         return null;
@@ -35,9 +34,8 @@ public final class Commands {
     /** Η εντολή μπορεί να έχει γύρω της 1-2 μικρές λέξεις (ανάσα, αντίλαλος), όχι ολόκληρη φράση. */
     public static Cmd match(String heard) {
         String all = clean(heard);
-        // Μόνο όταν είναι ΟΛΟ αυτό που ακούστηκε (χάθηκε το τελικό «π» ή το αρχικό «σκ»)
+        // Μόνο όταν είναι ΟΛΟ αυτό που ακούστηκε (χάθηκε το τελικό «π»)
         if (all.matches("SO|SUPP?|SUPPLY")) return Cmd.STOP;
-        if (all.matches("TRUE|THROW|GROWTH|(ITS|LETS) (GO|GOING|THROW)( ON)?|WHICH [CGK]\\w+( \\w+)?")) return Cmd.SCROLL;
         String[] w = all.split(" ");
         if (w.length > 3) return null;
         Cmd found = null;
@@ -47,5 +45,21 @@ public final class Commands {
             else if (x.length() > 5) return null;
         }
         return found;
+    }
+
+    /**
+     * Μέσα σε ήχο βίντεο, όπου η λέξη δεν ακούγεται μόνη της. Εδώ θέλει «next» μία φορά,
+     * αλλά «stop» και «like» ΔΥΟ φορές, γιατί μόνα τους τα λένε συχνά και τα βίντεο.
+     */
+    public static Cmd inNoise(String heard) {
+        int n = 0, s = 0, l = 0;
+        for (String x : clean(heard).split(" ")) {
+            if (x.equals("NEXT")) n++;
+            else if (x.startsWith("STOP")) s++;
+            else if (x.equals("LIKE") || x.equals("LIKED")) l++;
+        }
+        int kinds = (n > 0 ? 1 : 0) + (s > 1 ? 1 : 0) + (l > 1 ? 1 : 0);
+        if (kinds != 1) return null;
+        return n > 0 ? Cmd.NEXT : s > 1 ? Cmd.STOP : Cmd.LIKE;
     }
 }
