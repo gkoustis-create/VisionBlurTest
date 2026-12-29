@@ -123,16 +123,20 @@ public class ScrollService extends AccessibilityService {
         else if (n == 2) swipe(0.22f + rnd.nextFloat() * 0.08f, 0.86f, 0.34f, 320);   // στη λεζάντα, κάτω από τις φωτογραφίες
         else if (n == 3) swipe(0.93f, 0.66f, 0.16f, 240);                                // στη δεξιά άκρη
         else { Diag.log("scroll: δεν άλλαξε μετά από 4 τρόπους"); return; }
-        h.postDelayed(() -> {
-            if (id != nextId || !inTikTok()) return;
-            Set<String> now = signature();
-            if (before.size() < 2 || now.size() < 2 || changed(before, now)) {
-                if (n > 0) Diag.log("scroll: πέρασε με τον τρόπο " + (n + 1));
-                return;
-            }
+        h.postDelayed(() -> check(id, n, before, true), 900);
+    }
+
+    /** Κοιτάζει δύο φορές πριν πει ότι κόλλησε, για να μην προσπεράσει βίντεο. */
+    private void check(final int id, final int n, final Set<String> before, boolean again) {
+        if (id != nextId || !inTikTok()) return;
+        Set<String> now = signature();
+        if (before.size() < 2 || now.size() < 2 || changed(before, now)) {
+            if (n > 0) Diag.log("scroll: πέρασε με τον τρόπο " + (n + 1));
+        } else if (again) h.postDelayed(() -> check(id, n, before, false), 600);
+        else {
             Diag.log("scroll: δεν άλλαξε με τον τρόπο " + (n + 1) + ", δοκιμάζω άλλον");
             attempt(id, n + 1, before);
-        }, 1000);
+        }
     }
 
     private void swipe(float x, float from, float to, int ms) {
@@ -164,6 +168,8 @@ public class ScrollService extends AccessibilityService {
 
     /** Τα κείμενα της ανάρτησης (δημιουργός, λεζάντα…). Μένουν μόνο στη μνήμη, για τη σύγκριση. */
     private Set<String> signature() {
+        // Το Android κρατάει προσωρινό αντίγραφο της οθόνης· αυτό το αδειάζει, αλλιώς συγκρίνει με παλιά εικόνα
+        try { android.accessibilityservice.AccessibilityServiceInfo i = getServiceInfo(); if (i != null) setServiceInfo(i); } catch (Throwable ignored) { }
         Set<String> out = new HashSet<>();
         collect(getRootInActiveWindow(), 0, out);
         return out;
